@@ -1,301 +1,404 @@
-# Lanternfall: Night Market. Full game and ML design
+# Lanternfall: The Drowned Market. Full game and ML design
 
-> Status: design v2 (2026-12-11). This replaces the earlier single-rival plan.
-> Evidence base: `../reports/RL browser game design research.md`. Its notes are in `../research_notes/RL browser game design research/`.
+> Status: design v3 (2026-12-11). It replaces v2, the single-district plan. Weeks 0–2 of v2 are built and still apply.
+> Evidence base for v2 choices: `../reports/RL browser game design research.md`. Methods added in v3 (multi-agent PPO, MAP-Elites, language-conditioned agents) still need the same source check before we cite them in public.
 > Rule for this document: anything not measured yet is a **target** or an **estimate**, never a result.
+
+---
+
+## 0. What changed from v2, and the one rule that keeps it finishable
+
+| v2 | v3 |
+|---|---|
+| One 24×24 district | A 72×72 world of 9 named districts, with three height levels |
+| 1 human, plus Tallow or Wick | **2–4 humans in a room**, peer-to-peer, plus a full AI cast |
+| Shades scripted | **Every AI character is trained.** Each one uses a method that fits its role. |
+| No language | **NLP:** you can give Wick typed commands, and characters pick in-character lines with a learned ranker |
+| Grey-box art | Full art direction, a designed character sheet for each character, and a new home page |
+| 8 weeks | 14 weeks (estimate) |
+
+**The vertical-slice rule.** One district has to be finished to launch quality first: its art, its cast, multiplayer and evaluation. Only then do we build the other eight. If time runs out, we ship a finished slice rather than nine half-built districts. This rule overrides everything below.
 
 ---
 
 ## 1. What we are building, in one paragraph
 
-**Lanternfall: Night Market** is a browser game set in a floating night-market district. Dusk is falling and the lanterns are going out. You play a **Keeper** who carries embers from glow-carts to light the market's lanterns before full dark, while **Shades** drift through the lanes and drink the light. Three kinds of AI share the market with you:
+**Lanternfall: The Drowned Market** is a browser game for 1–4 players. Each dusk a market rises from the flooded city of Vell, held up by its lanterns. If enough lanterns are still lit at dawn, it survives another night. If they go out, it sinks a fathom deeper. You and your friends are Keepers of the Lamplighters' Guild. You carry embers through canals, rooftops and alleys to keep the lights burning. You share the market with a cast of characters, and **each one's behaviour comes from its own training**:
 
-- **Tallow**, a rival moth, trained by self-play.
-- **Wick**, a lamplighter companion, trained to work with *real humans*.
-- **The Warden**, a director that picks which trained brain you face.
+- the Ink Matron and her Shades want the market drowned;
+- Snuff steals;
+- the Fence trades with anyone;
+- Tallow competes with you for glory;
+- Wick, an apprentice lantern sprite, helps you and understands what you type to it.
 
-Every brain is trained offline in PyTorch on a laptop. It runs live in your browser and is versioned like a production model. Each one is evaluated on maps and players it has never seen, and **improved from real players' games through an opt-in data loop**. The game is the stage. The product is a complete, honest ML lifecycle you can play.
-
-**Why this is different.** The research found almost no publicly playable browser game where a developer-trained agent:
-
-1. is the core opponent or partner,
-2. visibly improves from real players' games, and
-3. publishes honest evaluation inside the game.
-
-That gap still has to be checked against itch.io and the Overcooked-AI demo, so we claim a *measured* result, not "first ever".
+Every brain is trained offline in PyTorch on a laptop and runs live in the browser. Each one is tested on maps, scenarios and players it never saw during training. Each brain is versioned, and the /lab page shows exactly how it was made and how it scored.
 
 ---
 
-## 2. Players and modes
+## 2. Story and theme
 
-| Mode | Players | AI involved | Why it exists |
+### 2.1 The world
+Vell was a canal city that sank in a single night. Its people moved up onto rafts, rooftops and bell towers. The lamplighters found that lantern-light makes the old market float. Every dusk it rises out of the black water, dripping, and the stalls open by lantern glow. At dawn it settles back. Each night with too few lanterns lit, it settles lower.
+
+Below the water lives the **Ink Matron**, the dark that drowned Vell. Her Shades come up through drains and canal steps to drink the light.
+
+### 2.2 Story nights (the campaign)
+There are nine nights, one per district. Each night introduces one character or mechanic. All of them can be played solo with AI, or co-op in a room.
+
+| Night | District | Introduces | Story beat |
 |---|---|---|---|
-| **Race the Moth** (solo) | 1 human | Tallow (rival), Shades | Fun "can you beat it?" hook. Pick any rung of Tallow's checkpoint ladder (Gen 0 → final). |
-| **Lamplighters** (co-op) | 1 human + Wick | Wick (partner), Shades | **The main ML experiment.** Does a partner trained with a model of humans coordinate better with real people? |
-| **Daily Market** (async multiplayer) | Everyone, same seed per day | Ghost replays of other players and of Tallow | Multiplayer feel at ₹0. It also produces consented human data for training. |
-| **Train Your Moth** | 1 human | Your personal moth | A copy of Tallow fine-tuned in your browser on *your* runs by behaviour cloning. It stays on your machine and never touches the official model. |
-| *Stretch:* **Night Rooms** (live) | 2–4 humans, peer-to-peer | Bots fill empty slots | Live multiplayer through Trystero WebRTC. The host runs the simulation and the bots. |
+| 1 | Clock Square (hub) | Embers, lanterns, Wick | Wick is assigned to you as an apprentice |
+| 2 | Lantern Row | Shades | The first Shades rise from the drains |
+| 3 | Canal Walk | Bridges, boats, the bell tool | Bridges are chokepoints, and the bell lures Shades away |
+| 4 | Spice Alley | Snuff | Embers go missing |
+| 5 | Fence's Wharf | The Fence and trading | Tools cost embers. The Fence also sells to Snuff. |
+| 6 | Bell Rooftops | Height and ladders | Shades can't climb, but roofs have no ember carts |
+| 7 | Moth Gardens | Tallow | A rival who lights lanterns for their own glory |
+| 8 | Cellar Vaults | The underground level and smoke | Embers are plentiful down there, and so is the dark |
+| 9 | The Sunken Bell | The Ink Matron | She commands the Shades directly |
 
-There is no signup and no paywall. A first-time visitor is playing within 15 seconds.
+After the story: **Endless Nights** (random seeds, with the Warden setting difficulty), **Race** (a team against Tallow's team), the **Daily Market** (the same seed for everyone, with ghost replays), and **Train Your Moth**.
+
+### 2.3 Tone
+Cosy and eerie, never grim. Nobody dies: being caught means a short stun and the loss of the embers you carry. The danger is that the market sinks, not that you do.
 
 ---
 
-## 3. Theme, world and layout
+## 3. Players and modes
 
-### 3.1 The world
-The Lanternfall Bazaar is a market district on a slab of rock floating above an indigo cloud sea. It opens only at dusk. Light is the currency: lit lanterns keep the market alive and keep Shades away. Each night is **3 minutes**, running from amber dusk to ink-black dark. The light radius shrinks as the night deepens, so the music and the sky act as the clock.
-
-### 3.2 District layout (seeded, so every night is a new map)
-```
-                 [ Moon Gate ]  (spawn: Shades drift in from the cloud edge)
-        ┌───────────────────────────────────────────┐
-        │  LANTERN ROW      ▲ ramp     SPICE ALLEY   │
-        │  stalls ■ ■ ■ ■           ■ ■ ■ ■ stalls   │
-        │        glow-cart ◆      ◆ glow-cart        │
-        │              ╔═════════════╗               │
-        │   bridge ═══ ║ LAMP TOWER  ║ ═══ bridge    │   ← central hub: Kilns / home bases
-        │              ╚═════════════╝               │
-        │  CANAL WALK ~~~~~~~~~~~~~~~~~~~~ canal     │   ← bridges are choke points
-        │  stalls ■ ■ ■     ◆ glow-cart    ■ ■ ■     │
-        └───────────────────────────────────────────┘
-                 [ Cloud Edge ]  (impassable)
-```
-- **Simulation grid:** 24×24 cells with 3 height levels (ground, ramps, stall platforms). Python and TypeScript run identical rules.
-- **Districts:** Lantern Row (open and fast), Spice Alley (narrow, crowded with stalls), Canal Walk (water splits it and bridges are chokepoints).
-- **Seeded generator:** each seed varies stall placement, glow-cart positions, bridge count (1–3) and Shade entry points. Training, validation and test seed ranges never overlap.
-
-### 3.3 Cast (original IP, nothing from Minecraft)
-| Character | Who | Look (Blender) | Brain |
+| Mode | Humans | AI | Why it exists |
 |---|---|---|---|
-| **The Keeper** | You | A short figure in an ochre hooded cloak with a lantern on a pole and no visible face. Rounded shapes. | Human |
-| **Tallow** | Rival moth | A plump amber moth with soft wing panes and a dust trail. Its glow lights the ground. | PPO + self-play league |
-| **Wick** | Companion | A small paper-lantern sprite on stilt legs that hops. Its flame colour shows its brain version. | PPO trained with a human model (BC) |
-| **Shades** | Antagonists | Ink puddles with two pale eyes. They stretch toward light thieves and flatten in bright light. | Scripted v1 (labelled). Stretch: trained. |
-| **The Warden** | Director | An unseen owl silhouette on the Lamp Tower. | Adaptive matchmaking (see §5.5) |
+| **Story nights** | 1–4 | Full cast | The main game, teaching one system at a time |
+| **Rooms** (live) | 2–4, P2P | Bots fill empty Keeper slots | Real multiplayer at ₹0 |
+| **Race** | 1–2 vs Tallow's team | Tallow, Shades | Competitive hook and the Elo ladder |
+| **Endless** | 1–4 | Warden-matched cast | Replayability and the main data source |
+| **Daily Market** | 1 (async) | Ghosts of others | Multiplayer feel for solo players |
+| **Train Your Moth** | 1 | Your personal moth (behaviour cloning in the browser) | On-device learning; never touches the official model |
 
-### 3.4 Core loop (minute to minute)
-1. **Gather.** Walk over a glow-cart to take an ember. You can carry up to 3.
-2. **Light.** Bank embers into a stall lantern. A lit lantern scores, creates a safe zone, and slowly dims over time.
-3. **Defend the light.** Shades drink from dim lanterns and steal carried embers on contact. There is no death, just a 0.4 s stun and a lost carry, so a 60-second visitor never hits a fail screen.
-4. **Compete or cooperate.**
-   - In a Race, lanterns are claimed by colour, and relighting a rival's lantern costs 2 embers.
-   - In Lamplighters, you and Wick share one team score.
-5. **Dawn card.** Shows the score, Tallow's or Wick's brain version, and the seed, with the options [Rematch], [Swap brain], [See how it was trained → /lab].
-
-### 3.5 Vibe
-- **Palette:** night indigo #1B1838, deep teal #1F5C63, moss #5A8F6A, ember amber #FFB347, kiln orange #FF7A3D, ink #0D0B14, pale eye #E8E6FF.
-- **Lighting:** one shared palette texture, baked AO, fog matched to the sky colour, and selective bloom on emissive lanterns only. The theme turns a performance constraint into the look.
-- **Audio:** procedural WebAudio:
-  - a pad drone whose filter closes as the night deepens;
-  - pentatonic chimes for lighting, pitching up on combos;
-  - stereo-panned Shade sighs;
-  - Tallow's wing flutter.
-  - It needs no audio files.
-- **Game feel:** squash and stretch, hitstop on stuns, lantern ignition particles, and camera ease-in on dawn.
+No signup and no paywall. A first-time visitor is playing within 15 seconds.
 
 ---
 
-## 4. Art pipeline (Blender, ₹0)
+## 4. World and layout
 
+### 4.1 Size and structure
+- **72×72 cells**, built as **3×3 districts of 24×24**. Every district is generated from its own seed and its own identity rules (§4.2). District edges connect through gates, bridges and canal channels.
+- **Three height levels:** water/cellar (0), street (1) and rooftop (2).
+  - You change level only on ramp, ladder or stair cells.
+  - Shades cannot use ladders, so roofs are safe, but they have no ember carts.
+  - Rays and line of sight stop at higher cells.
+- **Training on parts of the world.** Agents see only their surroundings (§7.1), so training starts on single districts and moves up to 2×2 and then 3×3. We still have to show that a policy trained on districts transfers to the full map; §7.5 tests this.
+
+### 4.2 Districts
+| District | Layout signature | Gameplay identity |
+|---|---|---|
+| Clock Square | Open plaza and the Lamp Tower | Hub, safe start, Keeper spawns |
+| Lantern Row | Long straight lanes | Fast routes, easy to chase on |
+| Canal Walk | Water cut by 1–3 bridges | Chokepoints and boats |
+| Spice Alley | Narrow and twisting, dense stalls | Ambush ground; Snuff's home |
+| Fence's Wharf | Piers and stacked crates | Trading post |
+| Bell Rooftops | Mostly level 2, joined by ladders | Safe high routes, scarce embers |
+| Moth Gardens | Hedges and wide lantern beds | Many lanterns; Tallow's home |
+| Cellar Vaults | Level 0 corridors under the streets | Ember-rich and dark |
+| The Sunken Bell | Ring around a flooded bell | The Matron's arena |
+
+### 4.3 Items and accessories
+- **Tools** (one slot; the Fence sells them for embers):
+  - **Hook:** lights a lantern from 2 cells away.
+  - **Bell:** draws Shades to a spot for 10 s.
+  - **Smoke:** blocks line of sight in a 3×3 area.
+  - **Oil:** doubles a lantern's burn time.
+- **Cosmetics** (no gameplay effect, no ML): cloak colours, hats, lantern-pole tops and cart banners, unlocked by finishing story nights.
+- **Pings:** players don't chat in free text. They use quick pings ("embers here", "help", "Shade!", "going up") through the wheel or keys. This avoids moderating public text and gives agents a clean signal to read.
+
+### 4.4 Core loop
+1. **Gather** embers at glow-carts. You can carry up to 3.
+2. **Light** lanterns. A lit lantern scores, makes a safe zone and dims over time.
+3. **Trade** embers for tools at the Fence.
+4. **Defend:**
+   - Shades drink dim lanterns and steal carried embers.
+   - Snuff steals from carts and from Keepers who are alone.
+   - The Matron coordinates the Shades.
+5. **Dawn:** the market's height changes with the lanterns still lit. The dawn card shows scores, every AI's brain version and the seed. Its options are [Rematch], [Swap brain] and [How was it trained? → /lab].
+
+---
+
+## 5. Cast: design sheets
+
+Design rules for every character:
+- an **instantly readable silhouette** from the top-down camera;
+- **non-humanoid** for all AI characters, so nobody mistakes them for players;
+- **one signature colour** each;
+- **motion that shows the trait** (Snuff darts, the Fence shuffles, Wick hops);
+- all designs original.
+
+| Character | Role | Silhouette and look | Signature colour | Motion and readability | Trait vector (§7.3) | Reacts to |
+|---|---|---|---|---|---|---|
+| **Keeper** | You (1–4) | Short, hooded cloak, lantern on a pole, no visible face | Player-chosen cloak, ember amber light | Bob and sway; pole tilts toward the move direction | Human | — |
+| **Wick** | Ally apprentice | Paper-lantern body on thin stilt legs, flame inside | Kiln orange; flame hue shows its brain version | Hops; flame flares when it understands a command | Helpful, brave-ish | Your commands, your danger, your pings |
+| **Tallow** | Rival | Plump moth, translucent amber wing panes, dust trail | Tallow teal on amber | Lazy loops that turn sharp when racing | Competitive | Your routes and the lanterns you claim |
+| **Shades** | Villain swarm | Ink puddles with two pale eyes; stretch toward light, flatten in bright light | Ink #0D0B14, pale eyes | Pool and slide; eyes turn to their target | Hunting (team) | Lone Keepers, dim lanterns, carried embers |
+| **The Ink Matron** | Villain boss | A towering ink wave with many eyes, rising from the Sunken Bell | Deep ink with a violet rim light | Slow swells; eyes track the districts she is targeting | Strategic | Where the Keepers are thin, which lanterns are dim |
+| **Snuff** | Thief | Small soot imp with a long snuffer hat and a sack | Soot grey, ember-red eyes | Darts, freezes, peeks round corners | Sneaky, cowardly | Unwatched carts, lone Keepers; flees groups |
+| **The Fence** | Neutral merchant | Hermit crab whose shell is a stacked market stall | Moss green and brass | Shuffles sideways; claws rub when prices rise | Greedy | Demand: raises prices when everyone wants smoke |
+| **The Warden** | Director | Owl silhouette on the Lamp Tower clock | Paleeye on indigo | Head turns toward whoever is struggling | — | Each room's skill estimate |
+
+Each character gets a one-page sheet in `docs/art/` covering front and top views, a colour swatch, a pose set and an animation list. Each sheet is approved before modelling starts.
+
+---
+
+## 6. Visual direction, home page and theme
+
+### 6.1 Art direction: "a lantern-lit diorama"
+- **Style:** stylised low-poly with hand-painted gradients. It is not voxel and not realistic. The world reads like a toy diorama floating on black water.
+- **Colour:**
+  - The base palette stays: night indigo #1B1838, deep teal #1F5C63, moss #5A8F6A, ember amber #FFB347, kiln orange #FF7A3D, ink #0D0B14, pale eye #E8E6FF, tallow #63E6D2, haze #E58FA0.
+  - Warm light against cool shadow is the whole look.
+  - A colour grade per night phase: amber dusk → violet → ink-black before dawn.
+- **Lighting:**
+  - lanterns are the only real light sources;
+  - selective bloom on emissive surfaces only;
+  - baked AO on the kit;
+  - fog matched to the sky;
+  - water that reflects lantern light with a cheap screen-space trick, plus ripples where Shades rise.
+- **Post-processing** with `@react-three/postprocessing` (free): bloom, a vignette, and tone mapping (AgX or ACES, whichever looks better in a side-by-side test). Tilt-shift depth of field is used only on the home page.
+- **Game feel:**
+  - squash and stretch;
+  - hitstop on stuns;
+  - ember particles;
+  - lantern ignition flares;
+  - a camera ease at dawn as the market rises or sinks.
+- **Readability before beauty.** Every effect gets a Low-preset fallback. Colour-blind-safe role markers use a shape plus a colour, never colour alone.
+
+### 6.2 Home page
+1. **A live 3D hero:**
+   - the market rises out of the water at dusk;
+   - a slow camera dolly;
+   - lanterns light up one by one.
+   - The characters in the hero run **real trained brains** live. It is a demo, not a video.
+2. **A title lockup** with the logo wordmark (Fraunces) and the subtitle *The Drowned Market*.
+3. **Primary actions:** Play story, Join a room, Endless.
+4. **"Meet the cast":** one card per character with its design, role and *how its brain was trained*. Each card links to its /lab page and model card.
+5. **"How the AI learned":** a short scroll story with real training curves and the Elo ladder, drawn from `eval/results.json`, never typed in by hand.
+6. **The honesty rule,** the data and privacy summary, and credits.
+
+### 6.3 Audio
+- Procedural WebAudio for the drone and chimes, as in v2. Character sounds: Shade sighs, Snuff's patter, the Fence's clicks, the Matron's deep swell.
+- Any recorded sounds must be CC0, or CC-BY with credit, and are logged in `CREDITS.md`.
+
+### 6.4 Pipeline (₹0)
 | Step | Tool | Rule |
 |---|---|---|
-| Model | Blender 5.x, pinned to one version for the whole project | Low-poly, modular kit snapped to a 1 m grid |
-| Material | One **palette texture** (5–8 colours plus 2 accents) | Principled BSDF only. Bake procedural nodes, because the glTF exporter drops them. |
-| Lighting | Bake AO on static kit pieces | No runtime shadow maps. Emissive lanterns carry the scene. |
-| Animation | **Procedural in code**: wing sine waves, springs, squash and stretch | Avoids rigging. The Keeper is animated by bob and sway. Shades use shape keys exported as morph targets. |
-| Export | glTF 2.0 (.glb) | One NLA action per clip, if any |
-| Optimise | `gltf-transform inspect` → `optimize` with meshopt | Check sizes before and after, and record them |
-| Props | Kenney (CC0); Quaternius (its own licence: no redistribution, so keep its files out of the public repo or list them in CREDITS) | Every asset logged in `CREDITS.md` |
-| **Avoid** | Mixamo (its community FAQ reportedly forbids ML-training use [UNCERTAIN]); AI-generated meshes (unclear licences) | |
+| Concept and sheets | Krita (free) or paper | One page per character, approved before modelling |
+| Model | Blender (one pinned version) | Low-poly, modular kit on a 1 m grid |
+| Material | One palette texture plus gradient ramps | Principled BSDF only; bake procedurals |
+| Animation | Procedural in code, plus shape keys exported as morph targets | No rigging unless a character really needs it |
+| Export and optimise | glTF 2.0 → `gltf-transform optimize` (meshopt) | Record sizes before and after |
+| Props | Kenney (CC0) only if needed; Quaternius only with its licence terms honoured | Everything listed in `CREDITS.md` |
+| Avoid | Mixamo, AI-generated meshes, anything that resembles an existing game's art | |
 
-**Asset list for v1:**
-- ground and edge tiles ×6;
-- stalls ×4 variants;
-- lantern post;
-- glow-cart;
-- Lamp Tower;
-- bridge;
-- canal edge;
-- crates and awnings ×5;
-- Keeper, Tallow, Wick and Shade.
-
-**Budgets (targets to measure):** ≤100 draw calls (instancing), ≤100k triangles on screen, ≤4 MB of 3D assets after compression.
+**Budgets (targets to measure):** ≤150 draw calls, ≤150k triangles on screen, ≤6 MB of 3D assets after compression, 60 fps p50 on the author's laptop, ≥30 fps on a mid-range phone at Low.
 
 ---
 
-## 5. The ML system: training, learning, adapting
+## 7. The ML system
 
-### 5.1 One environment, two languages
-- `shared/spec/env_spec.json` defines the grid, tick rate (5 Hz), observation layout and normalisation, actions, rewards and night schedule. **Both languages read it.**
-- `training/lanternfall_env/` is a Gymnasium and PettingZoo environment in Python, used for training.
-- `apps/web/lib/sim/` is the same rules in TypeScript, used in the game, the /lab page and the evaluation re-run in the browser.
-- **Parity tests in CI:**
-  - identical maps for 500 seeds;
-  - about 1,000 golden observations within 1e-4;
-  - torch vs TypeScript action probabilities within tolerance, with ≥99.9% argmax agreement;
-  - 200-step GRU rollouts;
-  - closed-loop replays that reproduce identical scores.
+### 7.1 Environment v2 (one spec, two languages)
+- `env_spec.json` v2 adds districts, height, tools, roles and pings. The Python reference sim and the TypeScript twin both read it, as in v1, and golden-file parity tests run in CI.
+- **Observation** (egocentric, the same layout for every role):
+  - an **11×11 local patch** with channels for height, walls, water, lantern light and owner, carts, each role's agents, Shades, items and pings;
+  - plus scalars: carry, tool, night fraction, team score delta, and a role one-hot.
+  - Size-independence is why the patch is local: the same network works on any world size.
+- **Actions:** Discrete(8): stay, N, S, E, W, interact, use tool, ping. The Matron is the exception (§7.2).
+- **Network family:**
+  - a small conv encoder over the patch, followed by an MLP;
+  - a GRU where memory matters;
+  - entity attention for the Matron.
+  - Everything is small enough for CPU training and a hand-written TypeScript forward pass.
+- **Speed gate (Week 3):** v1 runs at about 1.6K steps/s on the author's laptop. v2 needs a vectorised numpy step and multiprocess environments. Training budgets are set only after this benchmark.
 
-**Agent interface** (shared by Tallow and Wick):
-- **Observation**, about 40 floats:
-  - 8 rays × {wall, ember source, lantern state, Shade, other agent};
-  - carried embers;
-  - home or target direction;
-  - night fraction;
-  - partner/rival carry;
-  - a mode flag.
-- **Actions:** Discrete(6): stay, N, S, E, W, interact.
+### 7.2 Each character's training (different by design)
 
-### 5.2 The training categories (stacked, each one visible in the game)
-
-| # | Category | Applied to | Method | Visible in game as |
+| Character | ML category | Method | Trained against / with | What it learns |
 |---|---|---|---|---|
-| 1 | **Baseline** | Tallow and Wick | Scripted greedy rules (Gen 0) | The bottom rung of the ladder and the yardstick for every metric |
-| 2 | **Reinforcement learning** | Tallow v1 | PPO (CleanRL-style, CPU) | Time-lapse from random flailing to competent play; checkpoint brains selectable in game |
-| 3 | **Self-play league** | Tallow v2 | Self-play against a pool of past checkpoints, opponent sampling by win rate, **Elo ladder** | A ladder of past Tallows plus a cross-play matrix on /lab |
-| 4 | **Learning from humans** | Human model | **Behaviour cloning** on consented, filtered human runs | "Human-style" ghost; a data card with the run count |
-| 5 | **Human-aware RL** | Wick v2 | PPO trained *with the BC human model as partner* (Carroll et al. 2019, applied to a new game) | Wick v1 (trained with copies of itself) vs v2 (trained with the human model), compared blind |
-| 6 | **Adaptation within a game** | Tallow v3 | **GRU recurrent policy** trained against varied opponent styles | Tallow visibly shifts strategy mid-night against careless vs aggressive players |
-| 7 | **Continual retraining** | All brains | Weekly loop: logged runs → filter → retrain → **regression gate** → release | A versioned changelog on /lab, e.g. "v3 learned to block the bridge most players use" |
-| 8 | **On-device learning** | Your moth | Behaviour cloning in a Web Worker on your own runs | The "Train Your Moth" mode (personal only) |
+| **Tallow** | RL → self-play → adaptation | PPO, then a self-play league with an Elo ladder, then a GRU policy | Past checkpoints, scripted styles, the human model | Racing routes; switching strategy mid-night by opponent style |
+| **Shades** | **Multi-agent RL** | MAPPO-style: shared actor weights, critic sees the whole team during training only (Yu et al., 2022) | A population of Keepers: scripted, PPO and the human model | Flanking, cutting bridges, splitting to chase lone Keepers |
+| **The Ink Matron** | **Hierarchical RL with attention** | A high-level policy that every 10 ticks assigns each Shade a target district or Keeper. It attends over a variable number of entities. PPO with the Shades frozen, then joint fine-tuning. | Same Keeper population | Where to send Shades: weak points and dim districts |
+| **Snuff** | **Trait-conditioned RL** | One PPO policy with a trait vector input (greed, courage, sociability) and a reward that is a weighted sum of trait terms | Keepers of all kinds | Stealing from unwatched carts and fleeing groups; the vector sets *how* cowardly |
+| **The Fence** | **Trait-conditioned RL plus a contextual bandit** | Movement and trading posture from the trait policy. Prices from a Thompson-sampling bandit that adapts **only within a night** and resets at dawn. | Demand from players in that night | Raising prices on tools in demand, staying where business is |
+| **Wick** | **Human-aware RL plus language conditioning** | PPO trained with the behaviour-cloned human model as partner (Carroll et al., 2019, applied to a new game). The policy also takes a **command embedding** (§7.4). | The human model, scripted partners, itself | Helping the way real people play; following typed commands |
+| **Human model** | **Imitation learning** | Behaviour cloning on consented, replay-verified runs | — | How real Keepers actually play; used as a training partner and opponent |
+| **Background crowd** (stretch) | **Quality-diversity** | MAP-Elites over trait vectors (Mouret & Clune, 2015) | Keeper population | A spread of visibly different behaviours for Endless and the Daily Market |
+| **The Warden** | Rating and matchmaking | Elo-style skill estimate, picks real checkpoints aiming for about a 50% success rate | — | Difficulty without faked numbers |
+| **Your moth** | On-device learning | Behaviour cloning in a Web Worker | Your own runs | Your style; stays on your machine |
 
-### 5.3 Compute plan (estimates; benchmark in week 1)
-- **Reference point:** a comparable toy environment runs at about 12.5K steps/s on an old laptop CPU, and PPO needed about 1.3–3M steps on it. Lanternfall's speed is **not measured yet**.
-- **Week 1 gate:** measure steps/s. If the environment is below about 2K steps/s, shrink the map or vectorise with numpy, or use a free Kaggle or Colab notebook.
-- **Targets:** each PPO run ≤3 h on CPU, 5 training seeds per method, and the **median** run shipped.
+**Trait vectors.** One shared, trait-conditioned network serves Snuff, the Fence and the crowd. Training samples many trait vectors, and each character ships with a fixed vector. The reward terms are:
+- embers stolen or banked;
+- distance kept from Keepers;
+- new cells explored;
+- time spent near allies;
+- trades made.
 
-### 5.4 Evaluation protocol (this is the portfolio signal)
-- **Map seeds:**
-  - train 0–49,999;
-  - validation 50,000–50,999, used to select checkpoints;
-  - test 100,000–100,999, touched once per release.
-- **Statistics:** IQM with bootstrap 95% CIs via `rliable`. Paired per-seed differences between versions. All training seeds shown, not just the best.
-- **Agents:** an Elo ladder across all Tallow checkpoints, computed from round-robin matches on test seeds.
-- **Human evaluation, the headline:** blind A/B playtests of Wick v1 vs v2. Players don't know which brain they have, and **none of them contributed training data** (no leakage).
-  - **Primary metric (pre-registered):** team lanterns lit per night, v2 minus v1, with a 95% CI.
-  - **Secondary:** a 1–5 "felt like a good partner" rating and Tallow's win rate against humans per checkpoint.
-- **Adaptation metric:** GRU vs feed-forward Tallow, scored against 3 scripted player styles. The test passes only if the GRU wins against more styles.
-- **Model cards:** one per released brain, generated from `eval/results.json` with data, metrics, limitations and the hash.
+### 7.3 Intense training, made measurable
+For every character:
+1. **Curriculum:** one district → 2×2 → the full world; a few Shades → full waves; scripted partners → the population.
+2. **Population and randomisation:**
+   - map seeds from the train range only;
+   - partners and opponents drawn from a population (scripted, PPO, the human model, past checkpoints);
+   - randomised trait vectors;
+   - simulated network delay of 0–2 ticks in room settings.
+3. **Five training seeds per method.** We ship the median run, not the best.
+4. **A scenario suite (the "cases").** Each character gets 10–20 named, seeded starting states. Examples:
+   - Shades: "lone Keeper on a bridge" and "Keepers split across two districts";
+   - Wick: "player idle", "player in danger", "conflicting commands";
+   - Snuff: "cart guarded by two Keepers".
+   
+   Each case has a pass threshold. **A release must not regress on any case** (the regression gate).
+5. **Budgets** in environment steps per character, set after the Week 3 benchmark and recorded in each model card.
 
-### 5.5 Adaptive difficulty that stays honest (the Warden)
-The Warden keeps a running skill estimate for each player, using an Elo-style update stored only in your browser. It then **chooses which existing checkpoint** of Tallow you race next, aiming for about a 50% win rate. It never edits weights and never fakes numbers. It simply matchmakes you against real, versioned brains, and the badge always shows which one.
+### 7.4 NLP and deep learning in the game
+All of these models are small, trained by us, and run in the browser. **No LLM API at runtime.** That keeps it ₹0, fast and fully evaluable.
 
-### 5.6 The data loop (consent first)
-1. **Opt-in toggle** on the title screen, off by default: "Share my anonymous runs to help train Wick."
-2. **What is logged:** only (seed, brain version, input sequence, score) under a random ID. No names, emails or IPs are stored.
-3. **Storage:** runs go to **Cloudflare D1** through one small Worker.
-4. **Nightly GitHub Action:**
-   - pulls new runs;
-   - **re-simulates** each one and drops runs whose scores don't reproduce;
-   - filters out AFK and exploit runs, Drivatar-style;
-   - writes a versioned dataset snapshot with a data card.
-5. **Retrain → regression gate → release.** A new brain ships only if it beats the old one on test seeds and does not regress on the frozen benchmark suite.
-6. **The public model never learns directly from live play,** which blocks data poisoning.
+1. **Commanding Wick (language → goal).** You type or say "guard the north bridge", "follow me", "get embers from the wharf" or "light the rooftops".
+   - A small text encoder (character n-grams plus a tiny transformer) maps the text to an **intent** (follow, guard, fetch, light, flee, wait) and **slots** (district, landmark, target).
+   - The intent and slots become the command embedding Wick's policy is conditioned on.
+   - Training data:
+     - templated commands;
+     - paraphrases written by the team;
+     - later, opted-in commands from playtesters (the text stays local unless the player opts in).
+   - **Evaluation:** a held-out set of paraphrases written by people who wrote none of the training data. We report intent accuracy, slot F1 and calibration.
+   - Below a confidence threshold computed live, Wick shows a confused look and asks for a ping instead.
+   - Voice input through the browser's Web Speech API is optional, and it is labelled as the browser's speech recognition, not ours.
+2. **In-character lines (ranking, not generation).** Each character has a hand-written bank of short lines.
+   - A learned ranker picks the line that fits the event and state, for example Snuff after a theft while being chased.
+   - **Evaluation:** a blind preference test of ranker vs random line choice.
+3. **Stretch:** a tiny character-level generative model for Shade whispers. This is pure flavour and labelled experimental.
+4. **Deep learning in the agents:**
+   - conv encoders over the local patch;
+   - GRU memory (Tallow and Wick);
+   - entity attention (the Matron).
+   - Each one has a TypeScript forward pass with parity tests against PyTorch.
 
----
+### 7.5 Evaluation protocol (the portfolio signal)
+- **Seeds:** train 0–49,999; validation 50,000–50,999 for checkpoint selection; test 100,000–100,999, touched once per release.
+- **Statistics:** IQM with bootstrap 95% CIs (`rliable`), paired per-seed differences, all training seeds shown.
+- **Per character:**
+  - win/score against the scripted baseline;
+  - the scenario suite pass rate;
+  - **a personality test**: behaviour metrics that must match the trait. For example, Snuff keeps more distance from groups than the crowd average, and the Fence's prices respond to demand.
+- **Transfer test:** a policy trained on districts, scored on the full world vs a policy fine-tuned on the full world.
+- **Humans:**
+  - **headline:** blind Wick v1 (self-play) vs v2 (human-aware) in rooms, with players who contributed no training data. Primary metric (pre-registered): team lanterns lit per night, v2 − v1, with a 95% CI;
+  - secondary: partner rating, command success rate, and a "which character was which?" identification test for the traits.
+- **Model cards** for every brain, generated from `eval/results.json`.
 
-## 6. Tech stack and ₹0 hosting
+### 7.6 Data loop (consent first; built in Week 2)
+Opt-in only. Runs are replay-verified, then filtered, then snapshotted with a data card. Retraining is offline, behind the regression gate. **Public models never learn directly from live play.** The one exception is the Fence's price bandit, which is bounded to a single night and resets at dawn. Details are in `docs/DATA.md`.
 
-| Layer | Choice | Why |
-|---|---|---|
-| Web | Next.js with `output: 'export'`, TypeScript strict | Static, free to host |
-| 3D | React Three Fiber + drei (or plain Three.js) | `gltfjsx` integration, faster scene work |
-| Simulation | Pure TypeScript, fixed 5 Hz tick, renderer interpolates | Deterministic, testable, shared with /lab |
-| Inference | **Hand-written TypeScript forward pass** (MLP + GRU) on raw float32 weights plus a JSON manifest (normalisation stats included) | onnxruntime-web adds a ~14 MB wasm; TensorFlow.js looks stalled |
-| Training | Python 3.11, PyTorch CPU, Gymnasium/PettingZoo, CleanRL-style PPO, `rliable` | Laptop-feasible |
-| Backend | Cloudflare Pages + **one Worker + D1** (runs, ghosts, leaderboards) | Free tier; fails at the cap instead of billing |
-| MLOps | GitHub Actions: tests, parity, IP guard, nightly data job, eval, model-card build | Free for public repos |
-| Live rooms (stretch) | Trystero P2P, host-authoritative; Open Relay TURN as fallback | ₹0; TURN needs a free signup |
-| Avoid | Render free tier (sleeps), Supabase free tier (pauses after a week), Hathora (shut down), Mixamo | Taken from the research |
-
-Free-tier limits change. Re-check D1, Workers and Pages limits on Cloudflare's pages before launch.
-
----
-
-## 7. What happens to the existing repo
-- **Tag first:** `legacy/mindcraft-v0`, plus `docs/AUDIT.md` explaining what was fake and why it was removed. This is the strongest interview story.
-- **Keep (port):**
-  - the seeded RNG and generator structure (`lib/game/world-generator.ts`);
-  - the procedural audio (`lib/audio*`), merged into one engine;
-  - CleanRL-style PPO (`training/scripts/train.py`), after fixing the truncation bootstrap;
-  - the evaluation-loop pattern;
-  - the pytest harness;
-  - the `next.config.mjs` security headers.
-- **Cut:**
-  - every page except landing, /play, /lab and /about;
-  - all `app/api/*` routes;
-  - Prisma, auth and LLM key-rotation code;
-  - all ONNX files and fake metrics;
-  - `ml/`;
-  - the Minecraft-named environments and models;
-  - `unity/`;
-  - Docker;
-  - the blueprint file.
-- **CI guards:** fail the build on Minecraft terms (minecraft, steve, alex, creeper and similar), and on hardcoded AI numbers (`isRealInference`, literal confidence values).
+### 7.7 Browser inference budget
+About 30 agents decide 5 times per second. Target: total inference ≤4 ms per tick in a Web Worker on the author's laptop. Shades share one batched forward pass.
 
 ---
 
-## 8. Milestones (8 weeks part-time; estimates)
+## 8. Multiplayer architecture (₹0)
+- **Transport:** WebRTC peer-to-peer through Trystero (public signalling), with a free TURN relay as fallback. Rooms hold 2–4 players.
+- **Deterministic lockstep:** every peer runs the same integer sim and only inputs travel. The **host computes AI actions and broadcasts them as inputs**, so floating-point differences between browsers can't desync the game.
+- **Desync detection:** state hashes (already built) are compared every 25 ticks. On a mismatch, the host sends a snapshot.
+- **Feel:**
+  - A 5 Hz tick plus 1–2 ticks of input delay would feel sluggish.
+  - Your own Keeper is therefore predicted locally (visual only) and reconciled with the confirmed state.
+  - We test whether 10 Hz is needed in Week 7.
+- **Join and leave:** join mid-night as a bot-controlled Keeper takes over. A leaving player hands over to a bot. A host migration is a stretch goal.
+
+---
+
+## 9. Tech stack
+
+| Layer | Choice |
+|---|---|
+| Web | Next.js static export, TypeScript strict, Tailwind |
+| 3D | React Three Fiber, drei, `@react-three/postprocessing` |
+| Sim | TypeScript twin of the Python reference; fixed tick; renderer interpolates |
+| Inference | Hand-written TypeScript forward passes (MLP, conv, GRU, attention, text encoder) in a Web Worker |
+| Training | Python, PyTorch CPU, Gymnasium/PettingZoo, CleanRL-style PPO, `rliable`; Kaggle/Colab free tiers as overflow (weekly limits) |
+| Multiplayer | Trystero WebRTC, deterministic lockstep |
+| Backend | Cloudflare Pages + one Worker + D1 (built in Week 2) |
+| MLOps | GitHub Actions: guards, parity, tests, eval, model cards, data job |
+
+---
+
+## 10. Milestones (estimates; part-time)
 
 | Week | Milestone | Ends with |
 |---|---|---|
-| **0** (3 days) | Clean slate | Legacy tag and AUDIT.md, cuts done, static export deployed to Cloudflare Pages, CI with the IP guard. **A live URL.** |
-| 1 | Simulation twins | `env_spec.json`, TypeScript sim + Python env, scripted baselines, parity CI green, **steps/s benchmark recorded** |
-| 2 | Playable grey-box + data loop | Race and Lamplighters playable against the scripted brains. Opt-in run logging to D1 live, **so human data collection starts early**. Playtest 1. |
-| 3 | Tallow learns (PPO) | 5-seed PPO, eval harness, `results.json`, TypeScript forward pass + golden tests, checkpoint ladder in game |
-| 4 | Self-play league + /lab | Elo ladder, cross-play matrix, Brain Inspector (rays, action probabilities, value sparkline), model cards |
-| 5 | Blender art + vibe pass | Kit, characters, palette, baked AO, bloom, audio, particles. Daily Market + ghosts + leaderboard. |
-| 6 | Learning from humans | Nightly data job; BC human model; Wick v2 trained with the BC partner; GRU Tallow; regression gate |
-| 7 | Human evaluation | Blind Wick v1 vs v2 playtests with players who contributed no data, adaptation metric, "Train Your Moth" |
-| 8 | Launch | Accessibility (remappable keys, reduced motion, colour-blind-safe badges), performance pass, README + GIF + 90 s video + devlogs, v1.0 tag |
+| 0 ✅ | Clean slate | Legacy tag, AUDIT.md, static site, CI guards |
+| 1 ✅ | Simulation twins | Python/TS sims, parity tests, benchmark |
+| 2 ✅ | Grey-box and data loop | /play, opt-in logging, Worker + D1 |
+| 3 | Sim v2 | env_spec v2 (districts, height, tools, roles, pings), parity v2, vectorised env, **speed benchmark → training budgets** |
+| 4 | Training harness and Tallow PPO | Multi-seed runs, scenario-suite runner, `results.json`, TS forward pass (conv + MLP) |
+| 5 | Shades (multi-agent) | MAPPO-style Shades, Keeper population, first /lab page |
+| 6 | **Vertical slice: art** | Canal Walk at final quality; Keeper, Wick, Tallow and Shade models; home page v2 |
+| 7 | **Vertical slice: rooms** | 2–4 player lockstep, desync tests, local prediction; playtest with friends |
+| 8 | Snuff and the Fence | Trait-conditioned policy, price bandit, personality tests |
+| 9 | Wick understands you | Command intent model, language-conditioned Wick, line ranker |
+| 10 | Learning from humans | BC human model, Wick v2, villains retrained against it, regression gate live |
+| 11 | The Matron and the league | Hierarchical attention Matron; Tallow league, Elo, GRU |
+| 12 | The full world | Remaining districts' art, story nights 1–9 |
+| 13 | Human evaluation | Blind Wick test, trait identification test, model cards, /lab complete |
+| 14 | Launch | Accessibility, performance, README, video, v1.0 |
 
-**Cut order if time runs out:** live rooms → Train Your Moth → GRU → Daily ghosts → bloom. **Never cut:** parity tests, evaluation protocol, /lab, honesty guards.
+**Cut order if time runs out:** crowd (MAP-Elites) → Shade whispers → voice input → Train Your Moth → districts 7–9 (story ends at Night 6) → GRU Tallow → Matron (Shades alone). **Never cut:** parity tests, the evaluation protocol, honesty guards, consent, the finished vertical slice.
 
 ---
 
-## 9. Risks and mitigations
+## 11. Risks and mitigations
 
 | Risk | Mitigation |
 |---|---|
-| **Too few human players** for BC | Start logging in week 2. Recruit 20–30 classmates and club members for scheduled playtests. Report the real run count even if it is small. Self-play keeps the game good regardless. |
-| Wick v2 doesn't beat v1 | Publish it honestly. The pre-registered metric makes a null result credible. Analyse why with failure replays. |
-| Python/TS drift | Shared spec plus 4 parity suites that block merges |
-| Data poisoning | Re-simulation, filters, offline-only training, regression gate |
-| Privacy | Opt-in, no PII, random IDs, a data deletion note. Follows Graphic Era's data and integrity expectations. |
-| Overclaimed novelty | Claim measured deltas only. Survey itch.io and cite Overcooked-AI. |
-| Scope creep | Live rooms, trained Shades (MAPPO) and curriculum generation are stretch goals only |
-| Looks like Minecraft | Low-poly (not voxel), non-humanoid AI cast, dusk palette, CI IP guard, and asking playtesters "what does this remind you of?" |
+| **Scope:** this is a large plan | The vertical-slice rule (§0) and the cut order (§10). Each week ends with something playable. |
+| **Environment too slow** for multi-agent training on a CPU | Week 3 speed gate: vectorise, train on districts, cut the world to 2×2 if needed |
+| **Multi-agent training is unstable** | Shared weights, small teams first, scripted Shades kept as the fallback brain (labelled) |
+| **Too few humans** for BC and evaluation | Logging has been live since Week 2. Recruit 20–30 testers; schedule room sessions; report real counts. |
+| **Language model is too small** to understand varied commands | Narrow intent set, confidence threshold with a fallback, held-out human paraphrase test reported honestly |
+| **Multiplayer lag** | Local prediction for your own Keeper; test 10 Hz; cap rooms at 4 |
+| **Python/TS drift** | Spec plus parity suites block merges |
+| **Data poisoning or privacy** | Replay verification, offline training, regression gate, opt-in, no PII, pings instead of free chat |
+| **Art takes too long** | One district first; procedural animation; a shared kit |
+| **Looks like another game** | Original story and cast, non-voxel diorama style, IP guard in CI, ask playtesters what it reminds them of |
+| **Overclaiming** | Claim measured deltas only. No "first" or "best" claims without a survey. |
 
 ---
 
-## 10. Success metrics (targets, not results)
+## 12. Success metrics (targets, not results)
 - **ML:**
-  - Tallow PPO beats scripted on test seeds (paired CI excludes 0).
-  - The Elo ladder is monotonic overall.
-  - The Wick v2 vs v1 delta is reported with a CI, whatever its sign.
-  - The GRU adaptation test is reported.
-  - A clean clone reproduces `results.json` within the CI.
-- **Engineering:** all parity suites green, CI green, ₹0 per month, no secrets needed to run.
+  - every trained character beats its scripted baseline on test seeds (paired CI excludes 0);
+  - scenario suites pass;
+  - personality tests separate the traits;
+  - the Wick v2 − v1 delta is reported with a CI, whatever its sign;
+  - command intent accuracy on held-out human paraphrases is reported;
+  - a clean clone reproduces `results.json`.
 - **Game:**
-  - ≥80% of playtesters finish the tutorial unaided;
+  - ≥80% of playtesters finish Night 1 unaided;
   - ≥3 of 5 play a second night;
-  - 0 of 5 say "Minecraft" when asked what it reminds them of.
-- **Performance:** 60 fps p50 on the author's laptop; ≥30 fps on a mid-range Android phone (Low preset).
-- **Recruiter test:** a non-technical person can explain what the AI does after 60 s on the README.
+  - rooms with 3+ players complete a night without desync.
+- **Visual:** testers rate the look in a short survey; 60 fps p50 on the author's laptop; ≥30 fps on a mid-range phone at Low.
+- **Recruiter test:** a non-technical person can say what each character's AI does after 60 s on the home page.
 
 ---
 
-## 11. True resume bullet (fill the brackets from `results.json` only)
-> Built **Lanternfall**, an original browser game and end-to-end RL system:
-> - PPO and self-play agents (Elo ladder of [N] checkpoints), plus a partner agent trained with a behaviour-cloned human model, improving blind human-partner score by [Δ ± CI] over self-play training;
-> - GRU opponent adaptation, consented human-data pipeline with re-simulation filtering, and regression-gated retraining;
-> - in-browser TypeScript inference with Python↔TS parity tests in CI;
-> - ₹0 stack (Cloudflare Pages + D1, GitHub Actions).
+## 13. True resume bullet (fill the brackets from `results.json` only)
+> Built **Lanternfall**, an original multiplayer browser game where every AI character is trained:
+> - multi-agent PPO villains with a hierarchical attention commander;
+> - a self-play rival on an Elo ladder of [N] checkpoints;
+> - trait-conditioned NPCs validated by behavioural tests;
+> - a partner trained with a behaviour-cloned human model that improved blind human team score by [Δ ± CI] and follows typed commands ([acc]% intent accuracy on held-out paraphrases);
+> - deterministic P2P lockstep multiplayer, in-browser TypeScript inference with Python parity tests, and a consented, replay-verified data pipeline;
+> - ₹0 stack.
 
 ---
 
-## 12. Decisions for you (recommended defaults)
-1. **Main experiment:** Wick co-op (human-aware RL). *Default: yes.* It is the one with direct literature support and the strongest ML story.
-2. **Rendering:** React Three Fiber vs plain Three.js. *Default: R3F* (gltfjsx, faster iteration).
-3. **Repo:** rename in place with the legacy tag vs a fresh repo. *Default: rename in place.*
-4. **Playtest pool:** who are your 20–30 human players, and when? *Needed by week 2.*
+## 14. Decisions for you (recommended defaults)
+1. **Vertical-slice district:** *Default: Canal Walk*, which has the most interesting chokepoints.
+2. **Headline experiment:** *Default: Wick v1 vs v2 with humans*, unchanged from v2.
+3. **Player chat:** *Default: pings only*, no free text between players.
+4. **Playtest pool:** 20–30 people, including at least 3 groups of 2–4 who can play rooms together. *Needed by Week 7.*
