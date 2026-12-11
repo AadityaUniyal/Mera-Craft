@@ -1,39 +1,25 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
+import { Fraunces, Inter } from "next/font/google";
 import "./globals.css";
-import Navbar from "@/components/layout/Navbar";
-import Footer from "@/components/layout/Footer";
-import { AuthProvider } from "@/lib/auth-context";
+import { SITE } from "@/lib/site";
+
+// Both fonts are SIL Open Font License; next/font self-hosts them at build time.
+const display = Fraunces({ subsets: ["latin"], variable: "--font-display", display: "swap" });
+const sans = Inter({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
 
 export const metadata: Metadata = {
-  title: "MINDCRAFT — A Living Voxel World Powered by Trained AI",
-  description:
-    "Explore a browser-based voxel world where autonomous AI agents navigate, gather, and survive using trained reinforcement learning policies. Build. Explore. Learn.",
-  keywords: [
-    "MINDCRAFT",
-    "Voxel Game",
-    "AI World",
-    "Reinforcement Learning",
-    "PPO",
-    "ONNX",
-    "Browser Game",
-    "Embodied AI",
-  ],
+  title: `${SITE.name}: ${SITE.subtitle}`,
+  description: SITE.tagline,
 };
 
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export const viewport: Viewport = {
+  themeColor: "#1B1838",
+};
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className="dark">
-      <body className="min-h-screen bg-[#090d16] text-slate-100 flex flex-col selection:bg-emerald-500/30 selection:text-emerald-300">
-        <AuthProvider>
-          <Navbar />
-          <main className="flex-1 flex flex-col">{children}</main>
-          <Footer />
-        </AuthProvider>
-      </body>
+    <html lang="en" className={`${display.variable} ${sans.variable}`}>
+      <body className="min-h-screen bg-ink font-sans text-paleeye antialiased">{children}</body>
     </html>
   );
 }

@@ -1,29 +1,24 @@
 import type { Config } from "tailwindcss";
 
+// Lanternfall palette (see GAME_PLAN.md §3.5).
 const config: Config = {
-  content: [
-    "./pages/**/*.{js,ts,jsx,tsx,mdx}",
-    "./components/**/*.{js,ts,jsx,tsx,mdx}",
-    "./app/**/*.{js,ts,jsx,tsx,mdx}",
-  ],
-  darkMode: "class",
+  content: ["./app/**/*.{ts,tsx}", "./components/**/*.{ts,tsx}"],
   theme: {
     extend: {
       colors: {
-        background: "var(--background)",
-        foreground: "var(--foreground)",
-        emerald: {
-          500: "#10b981",
-          600: "#059669",
-        },
-        voxel: {
-          dirt: "#5B3A29",
-          stone: "#7C7C7C",
-          grass: "#4E8732",
-          wood: "#8B5A2B",
-          diamond: "#4AE0E0",
-          bedrock: "#1C1C1C",
-        }
+        night: "#1B1838",
+        ink: "#0D0B14",
+        teal: "#1F5C63",
+        moss: "#5A8F6A",
+        ember: "#FFB347",
+        kiln: "#FF7A3D",
+        paleeye: "#E8E6FF",
+        tallow: "#63E6D2",
+        haze: "#E58FA0",
+      },
+      fontFamily: {
+        display: ["var(--font-display)", "Georgia", "serif"],
+        sans: ["var(--font-sans)", "system-ui", "sans-serif"],
       },
     },
   },
