@@ -78,3 +78,6 @@ Thumbs.db
 .idea/
 *.swp
 scratch/
+
+# TypeScript incremental build cache
+*.tsbuildinfo
