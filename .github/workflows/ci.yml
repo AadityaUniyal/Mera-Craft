@@ -46,6 +46,8 @@ jobs:
           cache-dependency-path: apps/web/package-lock.json
       - run: npm ci
       - run: npm run typecheck
+      - name: Typecheck the run-logging Worker
+        run: npx tsc -p ../../worker
       - run: npm run lint
       - name: Python <-> TypeScript parity (replays shared/golden)
         run: npm test

@@ -2,7 +2,7 @@
 
 **Light the night market before the dark drinks it, with and against AI that learns from players.**
 
-> 🚧 **In development: Week 1 of 8 done.** Nothing playable yet. No trained models have shipped yet.
+> 🚧 **In development: Week 2 of 8 done.** A grey-box night is playable at `/play`. The AI in it is a hand-written scripted baseline; no trained model has shipped yet.
 
 Lanternfall is a browser game and, underneath, an end-to-end machine-learning project. You are a Keeper carrying embers to light a floating night market before full dark, while Shades drink the light. Three AI characters share the market:
 
@@ -26,7 +26,7 @@ The full design (world, modes, training categories, evaluation protocol, ₹0 st
 |---|---|
 | 0 | Clean slate, static site, CI guards ✅ |
 | 1 | Python ↔ TypeScript simulation twins and parity tests ✅ |
-| 2 | Playable grey-box and opt-in data logging |
+| 2 | Playable grey-box and opt-in data logging ✅ |
 | 3 | Tallow learns (PPO) and the checkpoint ladder |
 | 4 | Self-play league, Elo, the /lab page and model cards |
 | 5 | Blender art and the vibe pass, Daily Market ghosts |
@@ -50,13 +50,18 @@ The site is a static export. On **Cloudflare Pages**, connect this repository an
 - **Build command:** `npm run build`
 - **Output directory:** `out`
 
-No environment variables are needed.
+No environment variables are needed for the site. To collect opt-in runs, deploy the Worker in
+[`worker/`](worker/README.md) and set `NEXT_PUBLIC_RUNS_ENDPOINT` to its URL. Without it, the game never sends anything.
+What is collected and why: [`docs/DATA.md`](docs/DATA.md). Running a playtest: [`docs/PLAYTEST.md`](docs/PLAYTEST.md).
 
 ## Repository layout
 
 ```
-apps/web/        Next.js static site (game, /lab, landing)
-docs/AUDIT.md    What was wrong with v0 and why it was removed
+apps/web/        Next.js static site: landing, /play, and the TypeScript sim twin (lib/sim)
+training/        Python reference sim, Gymnasium env, golden-file generator, tests
+shared/golden/   Golden maps and rollouts both sims must reproduce
+worker/          Cloudflare Worker + D1 schema for opt-in run logging
+docs/            SIM_SPEC (rules), DATA (privacy), PLAYTEST, AUDIT (what was wrong with v0)
 scripts/         CI guards (IP + honesty)
 GAME_PLAN.md     Full game + ML design
 ```

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import HeroScene from "@/components/HeroScene";
 import { SITE, repoFile } from "@/lib/site";
 
@@ -37,13 +38,13 @@ export default function Home() {
           </h1>
           <p className="mt-4 max-w-xl text-lg text-paleeye/80">{SITE.tagline}</p>
           <div className="pointer-events-auto mt-8 flex flex-wrap gap-3">
-            <span
-              className="cursor-not-allowed rounded-full bg-ember/30 px-6 py-3 font-semibold text-ink/70"
-              aria-disabled="true"
-              title="The first playable build lands in Week 2"
+            <Link
+              href="/play/"
+              className="rounded-full bg-ember px-6 py-3 font-semibold text-ink hover:brightness-110"
+              title="Grey-box build: the AI is a scripted baseline, not a trained model yet"
             >
-              Play (Week 2)
-            </span>
+              Play the grey-box
+            </Link>
             <a
               href={repoFile("GAME_PLAN.md")}
               className="rounded-full border border-paleeye/30 px-6 py-3 font-semibold text-paleeye hover:border-ember hover:text-ember"

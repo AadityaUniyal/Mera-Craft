@@ -17,3 +17,10 @@ html {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* On-screen controls only for touch devices. */
+@media (pointer: coarse) {
+  .touch-controls {
+    display: flex;
+  }
+}

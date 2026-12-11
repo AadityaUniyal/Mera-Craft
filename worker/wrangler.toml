@@ -1,0 +1,13 @@
+# Template. Fill in database_id after `npx wrangler d1 create lanternfall-runs`.
+name = "lanternfall-runs"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+
+[vars]
+# The site allowed to post runs, e.g. "https://lanternfall.pages.dev". Requests from other origins are refused.
+ALLOWED_ORIGIN = "http://localhost:3000"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "lanternfall-runs"
+database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"

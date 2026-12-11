@@ -1,0 +1,390 @@
+"use client";
+
+import dynamic from "next/dynamic";
+import Link from "next/link";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { bindKeyboard } from "@/lib/game/input";
+import { AGENT_BRAIN, GameSession, dailySeed, randomTrainSeed, type Mode } from "@/lib/game/session";
+import { getConsent, RUNS_ENDPOINT, setConsent, uploadRun, type UploadStatus } from "@/lib/runs/consent";
+import { SPEC } from "@/lib/sim/sim";
+
+const MarketScene = dynamic(() => import("./MarketScene"), {
+  ssr: false,
+  loading: () => <div className="h-full w-full bg-night" aria-hidden />,
+});
+
+type Phase = "menu" | "playing" | "paused" | "dawn";
+type MapChoice = "daily" | "random" | "url";
+
+interface Hud {
+  ticksLeft: number;
+  carry: number;
+  human: number;
+  agent: number;
+  stunned: boolean;
+  tick: number;
+}
+
+const AGENT_NAME: Record<Mode, string> = { race: "Tallow", coop: "Wick" };
+
+function readUrlSeed(): number | null {
+  if (typeof window === "undefined") return null;
+  const raw = new URLSearchParams(window.location.search).get("seed");
+  if (raw === null || !/^\d{1,10}$/.test(raw)) return null;
+  const n = Number(raw);
+  return n <= 2_000_000_000 ? n : null;
+}
+
+function hint(tick: number, mode: Mode, touch: boolean): string | null {
+  const s = tick / SPEC.tick_hz;
+  const e = touch ? "tap E" : "press E (or Space)";
+  if (s < 5) return touch ? "Move with the arrow pad." : "Move with WASD or the arrow keys.";
+  if (s < 10) return `Stand on an ember cart and ${e} to pick up embers.`;
+  if (s < 15) return `Walk to a lantern and ${e} to feed it. Lit lanterns score at dawn.`;
+  if (s < 20)
+    return mode === "race"
+      ? "Tallow lights its own lanterns. Press E on a rival lantern to douse it."
+      : "Wick lights lanterns with you. Shades steal the embers you carry.";
+  return null;
+}
+
+export default function PlayGame() {
+  const [phase, setPhase] = useState<Phase>("menu");
+  const [mode, setMode] = useState<Mode>("race");
+  const [mapChoice, setMapChoice] = useState<MapChoice>("daily");
+  const [urlSeed, setUrlSeed] = useState<number | null>(null);
+  const [share, setShare] = useState(false);
+  const [session, setSession] = useState<GameSession | null>(null);
+  const [hud, setHud] = useState<Hud | null>(null);
+  const [upload, setUpload] = useState<UploadStatus | null>(null);
+  const [gameKey, setGameKey] = useState(0);
+  const [touch, setTouch] = useState(false);
+  const sessionRef = useRef<GameSession | null>(null);
+
+  useEffect(() => {
+    const s = readUrlSeed();
+    setUrlSeed(s);
+    if (s !== null) setMapChoice("url");
+    setShare(getConsent());
+    setTouch(window.matchMedia("(pointer: coarse)").matches);
+  }, []);
+
+  const start = useCallback(
+    (seed: number, m: Mode) => {
+      const s = new GameSession(seed, m);
+      sessionRef.current = s;
+      if (process.env.NODE_ENV !== "production") (window as unknown as { __lf?: GameSession }).__lf = s; // dev-only debugging handle
+      setSession(s);
+      setUpload(null);
+      setGameKey((k) => k + 1);
+      setPhase("playing");
+    },
+    [],
+  );
+
+  const seedFor = (choice: MapChoice): number =>
+    choice === "url" && urlSeed !== null ? urlSeed : choice === "daily" ? dailySeed() : randomTrainSeed();
+
+  const togglePause = useCallback(() => {
+    const s = sessionRef.current;
+    if (!s || s.done) return;
+    s.paused = !s.paused;
+    s.releaseAll();
+    setPhase(s.paused ? "paused" : "playing");
+  }, []);
+
+  // Keyboard, while a game exists.
+  useEffect(() => {
+    if (!session) return;
+    return bindKeyboard(session, togglePause);
+  }, [session, togglePause]);
+
+  // HUD refresh at 10 Hz, and the end-of-night transition.
+  useEffect(() => {
+    if (!session) return;
+    const id = window.setInterval(() => {
+      const me = session.sim.lighters[0];
+      setHud({
+        ticksLeft: SPEC.ticks_per_night - session.sim.tick,
+        carry: me.carry,
+        human: session.humanScore(),
+        agent: session.agentScore(),
+        stunned: me.stun > 0,
+        tick: session.sim.tick,
+      });
+      if (session.done) {
+        window.clearInterval(id);
+        setPhase("dawn");
+        void uploadRun((anon) => session.toRecord(anon)).then(setUpload);
+      }
+    }, 100);
+    return () => window.clearInterval(id);
+  }, [session]);
+
+  const onShareChange = (yes: boolean) => {
+    setConsent(yes);
+    setShare(getConsent());
+  };
+
+  const touchDir = (dir: number, down: boolean) => {
+    const s = sessionRef.current;
+    if (!s) return;
+    if (down) s.pressDir(dir);
+    else s.releaseDir(dir);
+  };
+
+  const secondsLeft = hud ? Math.ceil(hud.ticksLeft / SPEC.tick_hz) : 0;
+  const clock = `${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, "0")}`;
+  const tip = hud && phase === "playing" ? hint(hud.tick, session?.mode ?? mode, touch) : null;
+
+  return (
+    <div className="relative h-[100dvh] w-full select-none overflow-hidden bg-night text-paleeye">
+      {session && (
+        <div className="absolute inset-0">
+          <MarketScene key={gameKey} session={session} />
+        </div>
+      )}
+
+      {/* HUD */}
+      {session && hud && phase !== "menu" && (
+        <div className="pointer-events-none absolute inset-x-0 top-0 flex flex-wrap items-start justify-between gap-3 p-4">
+          <div className="rounded-2xl bg-ink/70 px-4 py-2 backdrop-blur">
+            <div className="text-xs uppercase tracking-widest text-paleeye/60">Until dawn</div>
+            <div className="font-display text-3xl tabular-nums">{clock}</div>
+          </div>
+          <div className="flex gap-3">
+            <div className="rounded-2xl bg-ink/70 px-4 py-2 text-center backdrop-blur">
+              <div className="text-xs uppercase tracking-widest text-ember">{session.mode === "coop" ? "Team" : "You"}</div>
+              <div className="font-display text-3xl tabular-nums text-ember">{hud.human}</div>
+            </div>
+            {session.mode === "race" && (
+              <div className="rounded-2xl bg-ink/70 px-4 py-2 text-center backdrop-blur">
+                <div className="text-xs uppercase tracking-widest text-tallow">{AGENT_NAME.race}</div>
+                <div className="font-display text-3xl tabular-nums text-tallow">{hud.agent}</div>
+              </div>
+            )}
+          </div>
+          <div className="w-full sm:w-auto">
+            <span
+              className="rounded-full border border-paleeye/30 bg-ink/70 px-3 py-1 text-[11px] uppercase tracking-widest text-paleeye/80"
+              title="The agent in this build is a hand-written baseline, not a trained model."
+            >
+              {AGENT_NAME[session.mode]}: {AGENT_BRAIN.label} · not trained yet
+            </span>
+          </div>
+        </div>
+      )}
+
+      {session && hud && phase === "playing" && (
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-center gap-3 p-4">
+          {tip && <div className="rounded-full bg-ink/80 px-4 py-2 text-sm">{tip}</div>}
+          <div className="flex items-center gap-2 rounded-full bg-ink/70 px-4 py-2 text-sm">
+            <span className="text-paleeye/70">Embers</span>
+            {Array.from({ length: SPEC.max_carry }, (_, i) => (
+              <span
+                key={i}
+                className={`inline-block h-3 w-3 rounded-full ${i < hud.carry ? "bg-ember shadow-[0_0_8px_#FFB347]" : "bg-paleeye/20"}`}
+              />
+            ))}
+            {hud.stunned && <span className="ml-2 text-kiln">Caught by a Shade</span>}
+          </div>
+        </div>
+      )}
+
+      {/* Touch controls (shown on coarse pointers only) */}
+      {session && phase === "playing" && (
+        <div className="touch-controls absolute inset-x-0 bottom-32 hidden items-end justify-between px-6">
+          <div className="grid grid-cols-3 gap-1">
+            {[
+              [null, 1, null],
+              [4, null, 3],
+              [null, 2, null],
+            ].flatMap((row, r) =>
+              row.map((dir, c) =>
+                dir === null ? (
+                  <span key={`${r}${c}`} />
+                ) : (
+                  <button
+                    key={`${r}${c}`}
+                    aria-label={["", "North", "South", "East", "West"][dir]}
+                    className="h-14 w-14 rounded-xl bg-ink/70 text-2xl active:bg-ember/40"
+                    onPointerDown={(e) => {
+                      e.currentTarget.setPointerCapture(e.pointerId);
+                      touchDir(dir, true);
+                    }}
+                    onPointerUp={() => touchDir(dir, false)}
+                    onPointerCancel={() => touchDir(dir, false)}
+                  >
+                    {["", "▲", "▼", "▶", "◀"][dir]}
+                  </button>
+                ),
+              ),
+            )}
+          </div>
+          <div className="flex flex-col gap-3">
+            <button aria-label="Pause" className="h-12 w-12 self-end rounded-full bg-ink/70" onClick={togglePause}>
+              ❚❚
+            </button>
+            <button
+              aria-label="Interact"
+              className="h-20 w-20 rounded-full bg-ember/80 font-semibold text-ink active:bg-ember"
+              onPointerDown={() => sessionRef.current?.queueInteract()}
+            >
+              E
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Start menu */}
+      {phase === "menu" && (
+        <div className="absolute inset-0 flex items-center justify-center bg-ink/80 p-4">
+          <div className="w-full max-w-md rounded-3xl border border-paleeye/15 bg-night p-6 shadow-2xl">
+            <h1 className="font-display text-4xl lowercase">lanternfall</h1>
+            <p className="mt-1 text-sm text-paleeye/70">One night in the market. Keep your lanterns lit until dawn.</p>
+
+            <fieldset className="mt-6">
+              <legend className="text-xs uppercase tracking-widest text-paleeye/60">Mode</legend>
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                {(
+                  [
+                    ["race", "Race the Moth", "You vs Tallow: most lit lanterns at dawn wins."],
+                    ["coop", "Lamplighters", "You and Wick share one score against the Shades."],
+                  ] as const
+                ).map(([m, title, desc]) => (
+                  <button
+                    key={m}
+                    onClick={() => setMode(m)}
+                    className={`rounded-2xl border p-3 text-left ${mode === m ? "border-ember bg-ember/10" : "border-paleeye/15"}`}
+                  >
+                    <div className="font-semibold">{title}</div>
+                    <div className="mt-1 text-xs text-paleeye/70">{desc}</div>
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+
+            <fieldset className="mt-5">
+              <legend className="text-xs uppercase tracking-widest text-paleeye/60">Map</legend>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {(["daily", "random", ...(urlSeed !== null ? (["url"] as const) : [])] as MapChoice[]).map((c) => (
+                  <button
+                    key={c}
+                    onClick={() => setMapChoice(c)}
+                    className={`rounded-full border px-4 py-1.5 text-sm ${mapChoice === c ? "border-ember text-ember" : "border-paleeye/20"}`}
+                  >
+                    {c === "daily" ? "Today's market" : c === "random" ? "Random" : `Seed ${urlSeed}`}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+
+            <label className="mt-5 flex items-start gap-3 rounded-2xl border border-paleeye/15 p-3 text-sm">
+              <input
+                type="checkbox"
+                className="mt-1 accent-ember"
+                checked={share}
+                onChange={(e) => onShareChange(e.target.checked)}
+              />
+              <span>
+                <span className="font-semibold">Share my runs to help train Wick</span>
+                <span className="mt-1 block text-xs text-paleeye/70">
+                  Off by default. If on, each finished night sends your key presses, the map seed and the scores,
+                  tagged with a random id kept in this browser. No name, email or IP address is stored. Turning it off
+                  deletes the id.
+                  {!RUNS_ENDPOINT && " (This build has no upload server configured, so nothing is sent.)"}
+                </span>
+              </span>
+            </label>
+
+            <button
+              onClick={() => start(seedFor(mapChoice), mode)}
+              className="mt-6 w-full rounded-full bg-ember py-3 font-semibold text-ink hover:brightness-110"
+            >
+              Light the first lantern
+            </button>
+            <div className="mt-4 text-center text-xs text-paleeye/50">
+              WASD / arrows to move · E or Space to interact · Esc to pause ·{" "}
+              <Link href="/" className="underline">
+                Back
+              </Link>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Pause */}
+      {phase === "paused" && (
+        <div className="absolute inset-0 flex items-center justify-center bg-ink/70">
+          <div className="flex flex-col items-center gap-3 rounded-3xl bg-night p-6">
+            <div className="font-display text-3xl">Paused</div>
+            <button onClick={togglePause} className="w-48 rounded-full bg-ember py-2 font-semibold text-ink">
+              Resume
+            </button>
+            <button
+              onClick={() => {
+                setSession(null);
+                sessionRef.current = null;
+                setPhase("menu");
+              }}
+              className="w-48 rounded-full border border-paleeye/30 py-2"
+            >
+              Quit to menu
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Dawn card */}
+      {phase === "dawn" && session && hud && (
+        <div className="absolute inset-0 flex items-center justify-center bg-ink/70 p-4">
+          <div className="w-full max-w-sm rounded-3xl border border-paleeye/15 bg-night p-6 text-center">
+            <div className="text-xs uppercase tracking-widest text-paleeye/60">Dawn · seed {session.seed}</div>
+            <div className="mt-2 font-display text-4xl">
+              {session.mode === "coop"
+                ? `Team score ${hud.human}`
+                : hud.human > hud.agent
+                  ? "You out-lit Tallow"
+                  : hud.human < hud.agent
+                    ? "Tallow out-lit you"
+                    : "A tie at dawn"}
+            </div>
+            {session.mode === "race" && (
+              <div className="mt-3 flex justify-center gap-6 font-display text-2xl tabular-nums">
+                <span className="text-ember">You {hud.human}</span>
+                <span className="text-tallow">Tallow {hud.agent}</span>
+              </div>
+            )}
+            <div className="mt-3 text-xs text-paleeye/60">
+              {upload === "sent" && "Run shared. Thank you."}
+              {upload === "failed" && "Could not share this run. Nothing was retried."}
+              {upload === "no-endpoint" && "Sharing is on, but this build has no upload server."}
+              {upload === "not-opted-in" && "This run stayed on your device."}
+            </div>
+            <div className="mt-5 grid gap-2">
+              <button
+                onClick={() => start(session.seed, session.mode)}
+                className="rounded-full bg-ember py-2 font-semibold text-ink"
+              >
+                Rematch (same map)
+              </button>
+              <button onClick={() => start(randomTrainSeed(), session.mode)} className="rounded-full border border-paleeye/30 py-2">
+                New map
+              </button>
+              <button
+                onClick={() => {
+                  setSession(null);
+                  sessionRef.current = null;
+                  setPhase("menu");
+                }}
+                className="rounded-full py-2 text-paleeye/70 hover:text-paleeye"
+              >
+                Menu
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
