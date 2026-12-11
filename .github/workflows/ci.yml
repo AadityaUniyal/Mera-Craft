@@ -16,8 +16,23 @@ jobs:
       - uses: actions/checkout@v4
       - run: bash scripts/guards.sh
 
+  sim-python:
+    name: Python env tests and golden freshness
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: training/requirements.txt
+      - run: pip install -r training/requirements.txt
+      - run: python -m pytest training/tests -q
+      - name: Golden files match the Python reference sim
+        run: python training/scripts/make_golden.py --check
+
   web:
-    name: Web typecheck, lint, static build
+    name: Web typecheck, lint, parity, static build
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -32,6 +47,8 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm run lint
+      - name: Python <-> TypeScript parity (replays shared/golden)
+        run: npm test
       - run: npm run build
       - name: Check static export output
         run: test -f out/index.html && test -f out/_headers

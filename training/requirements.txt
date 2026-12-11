@@ -1,0 +1,4 @@
+# Week 1: simulation, environment and tests. PyTorch is added in Week 3 with training.
+numpy>=1.26
+gymnasium>=1.0
+pytest>=8.0

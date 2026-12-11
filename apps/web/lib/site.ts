@@ -4,7 +4,7 @@ export const SITE = {
   subtitle: "Night Market",
   tagline: "Light the night market before the dark drinks it, with and against AI that learns from players.",
   repoUrl: "https://github.com/AadityaUniyal/Mera-Craft",
-  status: "In development · Week 0 of 8",
+  status: "In development · Week 1 of 8",
 } as const;
 
 export const repoFile = (path: string) => `${SITE.repoUrl}/blob/main/${path}`;

@@ -1,0 +1,9 @@
+{
+  "steps_per_config": 20000,
+  "race_sps": 1635,
+  "coop_sps": 1435,
+  "python": "3.13.3",
+  "machine": "Intel64 Family 6 Model 186 Stepping 2, GenuineIntel",
+  "os": "Windows-11-10.0.26300-SP0",
+  "note": "Single process, pure-Python sim, random agent vs scripted Keeper proxy."
+}

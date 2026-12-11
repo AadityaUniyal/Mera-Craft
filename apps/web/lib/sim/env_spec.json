@@ -1,0 +1,43 @@
+{
+  "version": "1.0.0",
+  "doc": "Single source of truth for the Lanternfall simulation. Read by both the TypeScript sim (apps/web/lib/sim) and the Python env (training/lanternfall). Rules are described in docs/SIM_SPEC.md.",
+  "grid": 24,
+  "tick_hz": 5,
+  "ticks_per_night": 900,
+  "cells": { "FLOOR": 0, "BLOCK": 1, "WATER": 2, "BRIDGE": 3, "VOID": 4 },
+  "actions": ["stay", "north", "south", "east", "west", "interact"],
+  "max_carry": 3,
+  "lantern": { "max_light": 6, "light_per_ember": 2, "decay_every": 50, "lit_radius": 1 },
+  "cart": { "count": 6, "max_stock": 3, "refill_every": 20 },
+  "shade": {
+    "schedule": [[60, 1], [300, 2], [600, 3]],
+    "move_every": 2,
+    "random_move_pct": 20,
+    "sated_ticks": 10,
+    "spawns": [[2, 21], [12, 21], [21, 21]]
+  },
+  "stun_ticks": 2,
+  "mapgen": {
+    "canal_row_min": 16,
+    "canal_row_span": 3,
+    "max_bridges": 3,
+    "tower": [[11, 8], [12, 8], [11, 9], [12, 9]],
+    "stall_attempts": 40,
+    "max_lanterns": 10,
+    "cart_attempts": 200,
+    "spawn_keeper": [2, 2],
+    "spawn_agent": [21, 2],
+    "spawn_clearance": 1
+  },
+  "scoring": { "deposit": 1, "douse": 1, "dawn_bonus_per_lantern": 2 },
+  "reward": { "deposit": 1.0, "douse": 1.0, "pickup": 0.1, "ember_lost": -0.3, "dawn_bonus_per_lantern": 2.0 },
+  "obs": {
+    "ray_range": 8,
+    "ray_dirs": [[0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1]],
+    "ray_channels": ["wall", "cart", "lantern_target", "lantern_rival", "shade", "other_lighter"],
+    "scalars": ["carry", "stunned", "night_frac", "own_lit_frac", "rival_lit_frac", "coop_flag", "other_carry"],
+    "vectors": ["nearest_cart", "nearest_lantern_target", "nearest_shade"],
+    "dim": 64
+  },
+  "seeds": { "train": [0, 49999], "validation": [50000, 50999], "test": [100000, 100999] }
+}

@@ -2,7 +2,7 @@
 
 **Light the night market before the dark drinks it, with and against AI that learns from players.**
 
-> 🚧 **In development: Week 0 of 8.** Nothing playable yet. No trained models have shipped yet.
+> 🚧 **In development: Week 1 of 8 done.** Nothing playable yet. No trained models have shipped yet.
 
 Lanternfall is a browser game and, underneath, an end-to-end machine-learning project. You are a Keeper carrying embers to light a floating night market before full dark, while Shades drink the light. Three AI characters share the market:
 
@@ -24,8 +24,8 @@ The full design (world, modes, training categories, evaluation protocol, ₹0 st
 
 | Week | Milestone |
 |---|---|
-| 0 | Clean slate, static site, CI guards ← *now* |
-| 1 | Python ↔ TypeScript simulation twins and parity tests |
+| 0 | Clean slate, static site, CI guards ✅ |
+| 1 | Python ↔ TypeScript simulation twins and parity tests ✅ |
 | 2 | Playable grey-box and opt-in data logging |
 | 3 | Tallow learns (PPO) and the checkpoint ladder |
 | 4 | Self-play league, Elo, the /lab page and model cards |
