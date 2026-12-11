@@ -1,0 +1,77 @@
+{
+  "version": "2.0.0",
+  "doc": "Simulation v2 (districts, height, roles, tools). Read by apps/web/lib/sim2 and training/lanternfall/v2. Rules: docs/SIM_SPEC_V2.md.",
+  "district_size": 24,
+  "tick_hz": 5,
+  "ticks_per_night": 900,
+  "cells": { "FLOOR": 0, "BLOCK": 1, "WATER": 2, "BRIDGE": 3, "VOID": 4, "RAMP": 5, "LADDER": 6 },
+  "levels": { "street": 1, "roof": 2 },
+  "district_types": ["hub", "row", "canal", "alley", "wharf", "rooftops", "gardens", "vaults", "bell"],
+  "district_params": {
+    "hub":      { "stall_attempts": 30, "max_lanterns": 8,  "carts": 4, "canal": false, "max_bridges": 0, "roofs": 1, "tower": true,  "pool": false },
+    "row":      { "stall_attempts": 40, "max_lanterns": 10, "carts": 5, "canal": false, "max_bridges": 0, "roofs": 1, "tower": false, "pool": false },
+    "canal":    { "stall_attempts": 40, "max_lanterns": 10, "carts": 6, "canal": true,  "max_bridges": 3, "roofs": 0, "tower": false, "pool": false },
+    "alley":    { "stall_attempts": 90, "max_lanterns": 12, "carts": 5, "canal": false, "max_bridges": 0, "roofs": 2, "tower": false, "pool": false },
+    "wharf":    { "stall_attempts": 30, "max_lanterns": 8,  "carts": 6, "canal": true,  "max_bridges": 2, "roofs": 1, "tower": false, "pool": false },
+    "rooftops": { "stall_attempts": 40, "max_lanterns": 10, "carts": 3, "canal": false, "max_bridges": 0, "roofs": 5, "tower": false, "pool": false },
+    "gardens":  { "stall_attempts": 60, "max_lanterns": 14, "carts": 4, "canal": false, "max_bridges": 0, "roofs": 0, "tower": false, "pool": false },
+    "vaults":   { "stall_attempts": 70, "max_lanterns": 9,  "carts": 8, "canal": false, "max_bridges": 0, "roofs": 2, "tower": false, "pool": false },
+    "bell":     { "stall_attempts": 30, "max_lanterns": 8,  "carts": 4, "canal": false, "max_bridges": 0, "roofs": 0, "tower": false, "pool": true }
+  },
+  "mapgen": {
+    "canal_row_min": 16,
+    "canal_row_span": 3,
+    "tower": [[11, 8], [12, 8], [11, 9], [12, 9]],
+    "roof_w_min": 3, "roof_w_span": 4, "roof_h_min": 3, "roof_h_span": 3, "roof_attempts": 12,
+    "roof_connectors": { "ramps": 1, "ladders": 1 },
+    "cart_attempts": 200,
+    "lighter_spawns": [[2, 2], [21, 2], [2, 3], [21, 3], [3, 2], [20, 2]],
+    "shade_spawns": [[2, 21], [12, 21], [21, 21]],
+    "thief_spawn": [12, 18],
+    "merchant_spawn": [12, 5],
+    "spawn_clearance": 1
+  },
+  "lighter_actions": ["stay", "north", "south", "east", "west", "interact", "use_tool", "ping"],
+  "shade_actions": ["stay", "north", "south", "east", "west"],
+  "thief_actions": ["stay", "north", "south", "east", "west", "interact"],
+  "merchant_actions": ["stay", "north", "south", "east", "west"],
+  "max_carry": 3,
+  "lantern": { "max_light": 6, "light_per_ember": 2, "decay_every": 50, "lit_radius": 1, "dim_light": 2 },
+  "cart": { "max_stock": 3, "refill_every": 20 },
+  "shade": {
+    "schedule": [[60, 1], [300, 2], [600, 3]],
+    "move_every": 2,
+    "random_move_pct": 20,
+    "sated_ticks": 10,
+    "lure_radius": 12,
+    "sense_radius": 16
+  },
+  "stun_ticks": 2,
+  "brain": { "search_depth": 40 },
+  "thief": { "max_carry": 3, "move_every": 2, "stun_ticks": 10, "alone_radius": 3, "flee_radius": 3 },
+  "merchant": { "move_every": 3, "offer_every": 100, "home_radius": 6 },
+  "tools": {
+    "names": ["none", "hook", "bell", "smoke", "oil"],
+    "price": [0, 2, 1, 1, 2],
+    "charges": [0, 5, 1, 1, 1],
+    "hook_reach": 2,
+    "bell_ticks": 50,
+    "smoke_ticks": 40,
+    "oil_ticks": 150,
+    "ping_ticks": 15
+  },
+  "scoring": { "deposit": 1, "douse": 1, "dawn_bonus_per_lantern": 2 },
+  "reward": {
+    "lighter": { "pickup": 0.1, "deposit": 1.0, "douse": 1.0, "ember_lost": -0.3, "ember_stolen": -0.3, "scare": 0.5, "dawn_bonus_per_lantern": 2.0 },
+    "shade": { "ember_lost": 1.0, "drain": 0.5 },
+    "thief": { "steal": 0.5, "sell": 1.0, "scared": -1.0 },
+    "merchant": { "sale": 1.0 }
+  },
+  "obs": {
+    "radius": 5,
+    "channels": ["out", "blocked", "water", "height", "connector", "lantern_own", "lantern_other", "lantern_unlit", "cart", "ally", "rival", "shade", "thief", "merchant", "lit", "smoke", "lure", "ping"],
+    "scalars": ["carry", "stunned", "night_frac", "own_lit_frac", "other_lit_frac", "tool_hook", "tool_bell", "tool_smoke", "tool_oil", "charges", "my_height", "role_lighter", "role_shade", "role_thief", "role_merchant", "offer_hook", "offer_bell", "offer_smoke", "offer_oil", "offer_price"],
+    "far_vectors": ["nearest_cart", "nearest_lantern_target", "nearest_shade"]
+  },
+  "seeds": { "train": [0, 49999], "validation": [50000, 50999], "test": [100000, 100999] }
+}

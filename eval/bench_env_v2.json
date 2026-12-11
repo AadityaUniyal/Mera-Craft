@@ -1,0 +1,102 @@
+{
+  "unit": "environment steps per second (one step = one tick for every unit)",
+  "nights_per_measurement": {
+    "1": 2,
+    "2": 1,
+    "3": 1
+  },
+  "repeats": 3,
+  "cpu_calibration_seconds": {
+    "before": 0.196,
+    "after": 0.163
+  },
+  "results": {
+    "districts_1": {
+      "sim": {
+        "median": 51289,
+        "min": 49825,
+        "max": 53116
+      },
+      "sim_obs": {
+        "median": 5360,
+        "min": 5239,
+        "max": 5617
+      },
+      "cast": {
+        "median": 3740,
+        "min": 3712,
+        "max": 3748
+      },
+      "env": {
+        "median": 2376,
+        "min": 2300,
+        "max": 2446
+      },
+      "env_x8_processes": {
+        "median": 11770,
+        "min": 11390,
+        "max": 12151
+      }
+    },
+    "districts_2": {
+      "sim": {
+        "median": 21884,
+        "min": 21479,
+        "max": 24715
+      },
+      "sim_obs": {
+        "median": 2995,
+        "min": 2831,
+        "max": 3002
+      },
+      "cast": {
+        "median": 2458,
+        "min": 2377,
+        "max": 2494
+      },
+      "env": {
+        "median": 1445,
+        "min": 1395,
+        "max": 1472
+      },
+      "env_x8_processes": {
+        "median": 7926,
+        "min": 7673,
+        "max": 8178
+      }
+    },
+    "districts_3": {
+      "sim": {
+        "median": 10225,
+        "min": 9859,
+        "max": 11350
+      },
+      "sim_obs": {
+        "median": 1532,
+        "min": 1511,
+        "max": 1553
+      },
+      "cast": {
+        "median": 564,
+        "min": 552,
+        "max": 599
+      },
+      "env": {
+        "median": 450,
+        "min": 429,
+        "max": 455
+      },
+      "env_x8_processes": {
+        "median": 2577,
+        "min": 2536,
+        "max": 2617
+      }
+    }
+  },
+  "python": "3.13.3",
+  "machine": "Intel64 Family 6 Model 186 Stepping 2, GenuineIntel",
+  "logical_cpus": 16,
+  "power": "battery (discharging)",
+  "os": "Windows-11-10.0.26300-SP0",
+  "note": "Pure-Python reference sim. Median of repeats with min/max. If the calibration times differ a lot, the CPU clock changed during the run."
+}

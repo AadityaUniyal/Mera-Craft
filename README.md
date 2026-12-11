@@ -2,7 +2,7 @@
 
 **A 1–4 player browser game where every AI character, from villains to your partner, is trained, not scripted.**
 
-> 🚧 **In development: Week 2 of 14 done.** A grey-box night is playable at `/play`. The AI in it is a hand-written scripted baseline; no trained model has shipped yet.
+> 🚧 **In development: Week 3 of 14 done.** A grey-box night is playable at `/play`. The AI in it is a hand-written scripted baseline; no trained model has shipped yet. Sim v2 (districts, height, tools, thief, merchant) runs in Python and TypeScript with golden parity tests; it is not wired into `/play` yet.
 
 Lanternfall is a browser game and, underneath, an end-to-end machine-learning project. Each dusk a drowned market rises from the flooded city of Vell, held up by its lanterns. You and up to three friends are Keepers who carry embers through canals, rooftops and alleys to keep it lit until dawn. Every other character is an AI with its own role and its own way of being trained:
 
@@ -31,7 +31,7 @@ The full design (world, modes, training categories, evaluation protocol, ₹0 st
 | 0 | Clean slate, static site, CI guards ✅ |
 | 1 | Python ↔ TypeScript simulation twins and parity tests ✅ |
 | 2 | Playable grey-box and opt-in data logging ✅ |
-| 3 | Sim v2: 72×72 world of 9 districts, height, tools, roles |
+| 3 | Sim v2: 72×72 world of 9 districts, height, tools, roles ✅ |
 | 4 | Training harness and Tallow PPO |
 | 5 | Shades trained as a multi-agent team |
 | 6 | Vertical slice: one district at final art quality, new home page |
@@ -43,6 +43,21 @@ The full design (world, modes, training categories, evaluation protocol, ₹0 st
 | 12 | The full world and story nights |
 | 13 | Blind human evaluation, model cards |
 | 14 | Launch |
+
+## Simulation speed (sim v2)
+
+Measured with `python training/scripts/bench_env_v2.py` on one laptop (i7-13620H), **on battery**, so plugged-in
+numbers will be higher. Median environment steps per second; raw numbers in [`eval/bench_env_v2.json`](eval/bench_env_v2.json).
+
+| World | Sim only | Sim + observation | Full env (one process) | Full env (8 processes) |
+|---|---|---|---|---|
+| 1 district (24×24) | 51,289 | 5,360 | 2,376 | 11,770 |
+| 4 districts (48×48) | 21,884 | 2,995 | 1,445 | 7,926 |
+| 9 districts (72×72) | 10,225 | 1,532 | 450 | 2,577 |
+
+Building the 2,207-value observation is the main cost. "8 processes" means separate worker processes,
+not a batched NumPy environment; batching observations is planned for Week 4. Training budgets will be set from
+these measured numbers, re-run on the training machine.
 
 ## Run locally
 
@@ -67,11 +82,11 @@ What is collected and why: [`docs/DATA.md`](docs/DATA.md). Running a playtest: [
 ## Repository layout
 
 ```
-apps/web/        Next.js static site: landing, /play, and the TypeScript sim twin (lib/sim)
+apps/web/        Next.js static site: landing, /play, and the TypeScript sim twins (lib/sim, lib/sim2)
 training/        Python reference sim, Gymnasium env, golden-file generator, tests
 shared/golden/   Golden maps and rollouts both sims must reproduce
 worker/          Cloudflare Worker + D1 schema for opt-in run logging
-docs/            SIM_SPEC (rules), DATA (privacy), PLAYTEST, AUDIT (what was wrong with v0)
+docs/            SIM_SPEC and SIM_SPEC_V2 (rules), DATA (privacy), PLAYTEST, AUDIT (what was wrong with v0)
 scripts/         CI guards (IP + honesty)
 GAME_PLAN.md     Full game + ML design
 ```
