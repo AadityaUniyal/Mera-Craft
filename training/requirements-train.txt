@@ -1,0 +1,4 @@
+# Week 4: training. Install the CPU build of PyTorch:
+#   pip install -r training/requirements.txt
+#   pip install -r training/requirements-train.txt --index-url https://download.pytorch.org/whl/cpu
+torch>=2.2

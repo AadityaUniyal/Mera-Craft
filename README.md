@@ -2,7 +2,7 @@
 
 **A 1–4 player browser game where every AI character, from villains to your partner, is trained, not scripted.**
 
-> 🚧 **In development: Week 3 of 14 done.** A grey-box night is playable at `/play`. The AI in it is a hand-written scripted baseline; no trained model has shipped yet. Sim v2 (districts, height, tools, thief, merchant) runs in Python and TypeScript with golden parity tests; it is not wired into `/play` yet.
+> 🚧 **In development: Week 4 of 14 done.** A grey-box night is playable at `/play`; the AI in it is still the hand-written scripted baseline. Tallow's first trained brain (behaviour cloning, then PPO) beats a scripted Keeper on 67% of 1,000 unseen test maps but is still slightly behind the hand-written brain and ignores tools; see [`docs/TRAINING.md`](docs/TRAINING.md). It is not in `/play` yet.
 
 Lanternfall is a browser game and, underneath, an end-to-end machine-learning project. Each dusk a drowned market rises from the flooded city of Vell, held up by its lanterns. You and up to three friends are Keepers who carry embers through canals, rooftops and alleys to keep it lit until dawn. Every other character is an AI with its own role and its own way of being trained:
 
@@ -32,7 +32,7 @@ The full design (world, modes, training categories, evaluation protocol, ₹0 st
 | 1 | Python ↔ TypeScript simulation twins and parity tests ✅ |
 | 2 | Playable grey-box and opt-in data logging ✅ |
 | 3 | Sim v2: 72×72 world of 9 districts, height, tools, roles ✅ |
-| 4 | Training harness and Tallow PPO |
+| 4 | Training harness and Tallow PPO ✅ |
 | 5 | Shades trained as a multi-agent team |
 | 6 | Vertical slice: one district at final art quality, new home page |
 | 7 | Vertical slice: 2–4 player rooms (P2P lockstep) |
@@ -56,8 +56,26 @@ numbers will be higher. Median environment steps per second; raw numbers in [`ev
 | 9 districts (72×72) | 10,225 | 1,532 | 450 | 2,577 |
 
 Building the 2,207-value observation is the main cost. "8 processes" means separate worker processes,
-not a batched NumPy environment; batching observations is planned for Week 4. Training budgets will be set from
-these measured numbers, re-run on the training machine.
+not a batched NumPy environment. Week 4 rewrote observation building to keep map-wide planes and
+update only what changed each tick. The output is bit-identical to the original, which
+`training/tests/test_obs_fast_v2.py` checks. PPO training on 1 district ran at about 750–780 steps/s
+including learning ([`docs/TRAINING.md`](docs/TRAINING.md)).
+
+## Tallow, Week 4 results (test split, 1,000 unseen maps)
+
+From [`eval/results.json`](eval/results.json), written only by `training/scripts/eval_tallow.py`. IQM with 95% bootstrap CI.
+
+| Policy | Tallow score | Score minus Keeper's | Win rate | Scenarios passed |
+|---|---|---|---|---|
+| Hand-written scripted brain | 64.86 [63.70, 66.05] | 15.09 [13.44, 16.77] | 0.729 | 11/11 |
+| Behaviour cloning only (5 seeds) | 36.08–40.21 | −14.75 to −10.11 | 0.29–0.36 | 4–5/11 |
+| **BC + PPO (5 seeds, aggregate)** | **62.87 [62.08, 63.64]** | **14.96 [13.97, 15.91]** | **0.668** | 5–6/11 |
+
+- **Gain from PPO:** the score difference goes up by +27.7 [+26.9, +28.5] over each run's own BC start.
+- **Still behind the hand-written brain:** −2.2 [−3.1, −1.4] in paired score difference.
+- **What it doesn't do yet:** buy or use tools, or climb ladders.
+
+[`docs/TRAINING.md`](docs/TRAINING.md) covers the protocol, the failed pure-PPO pilot and what comes next.
 
 ## Run locally
 
@@ -82,11 +100,11 @@ What is collected and why: [`docs/DATA.md`](docs/DATA.md). Running a playtest: [
 ## Repository layout
 
 ```
-apps/web/        Next.js static site: landing, /play, and the TypeScript sim twins (lib/sim, lib/sim2)
-training/        Python reference sim, Gymnasium env, golden-file generator, tests
+apps/web/        Next.js static site: landing, /play, TypeScript sim twins (lib/sim, lib/sim2), policy net (lib/policy)
+training/        Python reference sim, Gymnasium env, PPO/BC training, evaluation, golden files, tests
 shared/golden/   Golden maps and rollouts both sims must reproduce
 worker/          Cloudflare Worker + D1 schema for opt-in run logging
-docs/            SIM_SPEC and SIM_SPEC_V2 (rules), DATA (privacy), PLAYTEST, AUDIT (what was wrong with v0)
+docs/            SIM_SPEC and SIM_SPEC_V2 (rules), TRAINING (Tallow), DATA (privacy), PLAYTEST, AUDIT (v0)
 scripts/         CI guards (IP + honesty)
 GAME_PLAN.md     Full game + ML design
 ```

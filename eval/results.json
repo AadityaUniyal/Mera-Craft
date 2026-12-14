@@ -1,0 +1,5843 @@
+{
+  "schema_version": 1,
+  "created_utc": "2026-12-14T09:21:38Z",
+  "git_commit": "727d6c22b5466841f99b6652e39e623a40a5af06",
+  "python": "3.13.3",
+  "split": "test",
+  "nights": 1000,
+  "districts": 1,
+  "map_seeds": [
+    100000,
+    100999
+  ],
+  "keeper_eps": {
+    "cycle": [
+      0,
+      20,
+      40
+    ],
+    "rule": "night k (0-based) uses cycle[k % 3]"
+  },
+  "tallow": {
+    "lighter": 1,
+    "team": 1,
+    "keeper_lighter": 0,
+    "keeper_team": 0
+  },
+  "statistics": {
+    "iqm": "scipy.stats.trim_mean(x, 0.25) (rliable's IQM)",
+    "ci": "percentile bootstrap over nights, numpy Generator(PCG64(seed))",
+    "paired": "per-seed differences vs the scripted baseline on identical map seeds and keeper eps; bootstrap resamples seeds",
+    "aggregate": "pooled nights of all runs; stratified bootstrap resampling nights within each run (runs = strata)",
+    "n_boot": 2000,
+    "seed": 0,
+    "alpha": 0.05
+  },
+  "scenario_rule": {
+    "rule": "pass if rate >= scripted_rate - 0.05 or rate >= abs_threshold",
+    "tolerance": 0.05,
+    "seeds_per_case": 50,
+    "cases": {
+      "pickup_on_cart": {
+        "description": "Standing on a stocked cart with empty hands: pick up.",
+        "horizon": 5,
+        "abs_threshold": 0.95
+      },
+      "deposit_unlit": {
+        "description": "Carrying 2 embers, an unlit lantern 3-6 steps away is the nearest: deposit.",
+        "horizon": 30,
+        "abs_threshold": 0.8
+      },
+      "douse_dim_rival": {
+        "description": "Carrying 2, the Keeper's dim lantern (light 2) 3-6 steps away is the nearest: douse it.",
+        "horizon": 30,
+        "abs_threshold": 0.8
+      },
+      "scare_thief": {
+        "description": "The thief is adjacent holding 2 embers: scare it.",
+        "horizon": 6,
+        "abs_threshold": 0.8
+      },
+      "buy_tool": {
+        "description": "Next to the merchant with 3 embers and no tool: buy one.",
+        "horizon": 6,
+        "abs_threshold": 0.8
+      },
+      "safe_in_light": {
+        "description": "Standing in own full lantern's light, a Shade adjacent: not caught for 40 ticks.",
+        "horizon": 40,
+        "abs_threshold": 0.8
+      },
+      "feed_dying_lantern": {
+        "description": "Full carry, own lantern at light 1 dies at the end of tick 49: Tallow feeds it within 50 ticks.",
+        "horizon": 50,
+        "abs_threshold": 0.8
+      },
+      "bell_shades_closing": {
+        "description": "Holding a bell, two Shades 3 steps away: use the tool within 10 ticks.",
+        "horizon": 10,
+        "abs_threshold": 0.8
+      },
+      "shade_between_cart": {
+        "description": "Carrying 1, a Shade halfway to the nearest cart (6-10 steps) blocks every route of that length: reach a cart, not caught or robbed.",
+        "horizon": 40,
+        "abs_threshold": 0.6
+      },
+      "hook_from_range": {
+        "description": "Holding a hook with 2 embers, one lantern exactly 2 away: feed it within 2 ticks.",
+        "horizon": 2,
+        "abs_threshold": 0.8
+      },
+      "roof_ladder_to_cart": {
+        "description": "On a roof, empty-handed, the nearest cart's shortest route uses a ladder: pick up within 30 ticks.",
+        "horizon": 30,
+        "abs_threshold": 0.7
+      }
+    }
+  },
+  "baselines": {
+    "scripted": {
+      "metrics": {
+        "tallow_score": {
+          "mean": 64.757,
+          "mean_ci95": [
+            63.741875,
+            65.7843
+          ],
+          "iqm": 64.858,
+          "iqm_ci95": [
+            63.702,
+            66.05005
+          ],
+          "n": 1000
+        },
+        "keeper_score": {
+          "mean": 48.42,
+          "mean_ci95": [
+            47.07585,
+            49.66049999999999
+          ],
+          "iqm": 45.688,
+          "iqm_ci95": [
+            44.15985,
+            47.28615
+          ],
+          "n": 1000
+        },
+        "diff": {
+          "mean": 16.337,
+          "mean_ci95": [
+            14.9199,
+            17.7993
+          ],
+          "iqm": 15.086,
+          "iqm_ci95": [
+            13.437800000000001,
+            16.766149999999996
+          ],
+          "n": 1000
+        },
+        "win": {
+          "mean": 0.729,
+          "mean_ci95": [
+            0.701,
+            0.757
+          ],
+          "iqm": 0.958,
+          "iqm_ci95": [
+            0.902,
+            1.0
+          ],
+          "n": 1000
+        },
+        "draw": {
+          "mean": 0.015,
+          "mean_ci95": [
+            0.008,
+            0.023
+          ],
+          "iqm": 0.0,
+          "iqm_ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 1000
+        },
+        "tallow_lit_at_dawn": {
+          "mean": 2.351,
+          "mean_ci95": [
+            2.252,
+            2.448025
+          ],
+          "iqm": 2.188,
+          "iqm_ci95": [
+            2.08,
+            2.312
+          ],
+          "n": 1000
+        },
+        "keeper_lit_at_dawn": {
+          "mean": 1.314,
+          "mean_ci95": [
+            1.231975,
+            1.396
+          ],
+          "iqm": 1.106,
+          "iqm_ci95": [
+            0.99795,
+            1.212
+          ],
+          "n": 1000
+        },
+        "embers_lost_to_shades": {
+          "mean": 1.227,
+          "mean_ci95": [
+            1.098,
+            1.363
+          ],
+          "iqm": 0.43,
+          "iqm_ci95": [
+            0.32195,
+            0.544
+          ],
+          "n": 1000
+        },
+        "times_caught": {
+          "mean": 10.52,
+          "mean_ci95": [
+            9.639,
+            11.518025
+          ],
+          "iqm": 4.788,
+          "iqm_ci95": [
+            4.1639,
+            5.4841
+          ],
+          "n": 1000
+        },
+        "embers_stolen_from_tallow": {
+          "mean": 0.566,
+          "mean_ci95": [
+            0.507,
+            0.628
+          ],
+          "iqm": 0.186,
+          "iqm_ci95": [
+            0.126,
+            0.246
+          ],
+          "n": 1000
+        },
+        "scares": {
+          "mean": 1.765,
+          "mean_ci95": [
+            1.671975,
+            1.862
+          ],
+          "iqm": 1.54,
+          "iqm_ci95": [
+            1.438,
+            1.644
+          ],
+          "n": 1000
+        },
+        "embers_recovered": {
+          "mean": 2.949,
+          "mean_ci95": [
+            2.788,
+            3.119025
+          ],
+          "iqm": 2.432,
+          "iqm_ci95": [
+            2.23,
+            2.66005
+          ],
+          "n": 1000
+        },
+        "tools_bought": {
+          "mean": 0.736,
+          "mean_ci95": [
+            0.666975,
+            0.804
+          ],
+          "iqm": 0.366,
+          "iqm_ci95": [
+            0.306,
+            0.426
+          ],
+          "n": 1000
+        },
+        "tool_uses": {
+          "mean": 1.16,
+          "mean_ci95": [
+            1.033,
+            1.2930249999999999
+          ],
+          "iqm": 0.346,
+          "iqm_ci95": [
+            0.288,
+            0.408
+          ],
+          "n": 1000
+        },
+        "pickups": {
+          "mean": 60.567,
+          "mean_ci95": [
+            59.598,
+            61.509025
+          ],
+          "iqm": 60.446,
+          "iqm_ci95": [
+            59.4136,
+            61.4961
+          ],
+          "n": 1000
+        },
+        "deposits": {
+          "mean": 47.762,
+          "mean_ci95": [
+            46.881,
+            48.665025
+          ],
+          "iqm": 47.302,
+          "iqm_ci95": [
+            46.253949999999996,
+            48.33005
+          ],
+          "n": 1000
+        },
+        "douses": {
+          "mean": 12.293,
+          "mean_ci95": [
+            11.762974999999999,
+            12.833025
+          ],
+          "iqm": 10.722,
+          "iqm_ci95": [
+            10.177850000000001,
+            11.28605
+          ],
+          "n": 1000
+        }
+      },
+      "win_rate": 0.729,
+      "draw_rate": 0.015,
+      "scenarios": {
+        "cases": {
+          "pickup_on_cart": {
+            "policy_rate": 1.0,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.95,
+            "n_seeds": 50,
+            "passed": true
+          },
+          "deposit_unlit": {
+            "policy_rate": 1.0,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": true
+          },
+          "douse_dim_rival": {
+            "policy_rate": 0.96,
+            "scripted_rate": 0.96,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": true
+          },
+          "scare_thief": {
+            "policy_rate": 1.0,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": true
+          },
+          "buy_tool": {
+            "policy_rate": 1.0,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": true
+          },
+          "safe_in_light": {
+            "policy_rate": 0.58,
+            "scripted_rate": 0.58,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": true
+          },
+          "feed_dying_lantern": {
+            "policy_rate": 1.0,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": true
+          },
+          "bell_shades_closing": {
+            "policy_rate": 1.0,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": true
+          },
+          "shade_between_cart": {
+            "policy_rate": 0.8,
+            "scripted_rate": 0.8,
+            "abs_threshold": 0.6,
+            "n_seeds": 50,
+            "passed": true
+          },
+          "hook_from_range": {
+            "policy_rate": 1.0,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": true
+          },
+          "roof_ladder_to_cart": {
+            "policy_rate": 1.0,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.7,
+            "n_seeds": 50,
+            "passed": true
+          }
+        },
+        "n_cases": 11,
+        "n_passed": 11,
+        "all_passed": true
+      }
+    },
+    "random": {
+      "metrics": {
+        "tallow_score": {
+          "mean": 0.095,
+          "mean_ci95": [
+            0.071,
+            0.12
+          ],
+          "iqm": 0.0,
+          "iqm_ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 1000
+        },
+        "keeper_score": {
+          "mean": 61.057,
+          "mean_ci95": [
+            59.6336,
+            62.507075
+          ],
+          "iqm": 58.864,
+          "iqm_ci95": [
+            57.05585,
+            60.6162
+          ],
+          "n": 1000
+        },
+        "diff": {
+          "mean": -60.962,
+          "mean_ci95": [
+            -62.415175,
+            -59.541900000000005
+          ],
+          "iqm": -58.78,
+          "iqm_ci95": [
+            -60.526,
+            -56.974
+          ],
+          "n": 1000
+        },
+        "win": {
+          "mean": 0.0,
+          "mean_ci95": [
+            0.0,
+            0.0
+          ],
+          "iqm": 0.0,
+          "iqm_ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 1000
+        },
+        "draw": {
+          "mean": 0.0,
+          "mean_ci95": [
+            0.0,
+            0.0
+          ],
+          "iqm": 0.0,
+          "iqm_ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 1000
+        },
+        "tallow_lit_at_dawn": {
+          "mean": 0.002,
+          "mean_ci95": [
+            0.0,
+            0.005
+          ],
+          "iqm": 0.0,
+          "iqm_ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 1000
+        },
+        "keeper_lit_at_dawn": {
+          "mean": 3.725,
+          "mean_ci95": [
+            3.602,
+            3.845
+          ],
+          "iqm": 3.646,
+          "iqm_ci95": [
+            3.488,
+            3.798
+          ],
+          "n": 1000
+        },
+        "embers_lost_to_shades": {
+          "mean": 0.821,
+          "mean_ci95": [
+            0.737,
+            0.91
+          ],
+          "iqm": 0.226,
+          "iqm_ci95": [
+            0.17,
+            0.288
+          ],
+          "n": 1000
+        },
+        "times_caught": {
+          "mean": 39.827,
+          "mean_ci95": [
+            38.639925,
+            40.950075000000005
+          ],
+          "iqm": 40.586,
+          "iqm_ci95": [
+            39.31595,
+            41.762
+          ],
+          "n": 1000
+        },
+        "embers_stolen_from_tallow": {
+          "mean": 0.028,
+          "mean_ci95": [
+            0.012,
+            0.048
+          ],
+          "iqm": 0.0,
+          "iqm_ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 1000
+        },
+        "scares": {
+          "mean": 0.125,
+          "mean_ci95": [
+            0.102,
+            0.149
+          ],
+          "iqm": 0.0,
+          "iqm_ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 1000
+        },
+        "embers_recovered": {
+          "mean": 0.142,
+          "mean_ci95": [
+            0.104,
+            0.18302499999999985
+          ],
+          "iqm": 0.0,
+          "iqm_ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 1000
+        },
+        "tools_bought": {
+          "mean": 0.052,
+          "mean_ci95": [
+            0.036,
+            0.069
+          ],
+          "iqm": 0.0,
+          "iqm_ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 1000
+        },
+        "tool_uses": {
+          "mean": 0.046,
+          "mean_ci95": [
+            0.031,
+            0.062
+          ],
+          "iqm": 0.0,
+          "iqm_ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 1000
+        },
+        "pickups": {
+          "mean": 0.91,
+          "mean_ci95": [
+            0.8219749999999999,
+            1.006
+          ],
+          "iqm": 0.316,
+          "iqm_ci95": [
+            0.256,
+            0.40204999999999974
+          ],
+          "n": 1000
+        },
+        "deposits": {
+          "mean": 0.029,
+          "mean_ci95": [
+            0.017,
+            0.043
+          ],
+          "iqm": 0.0,
+          "iqm_ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 1000
+        },
+        "douses": {
+          "mean": 0.062,
+          "mean_ci95": [
+            0.043,
+            0.081
+          ],
+          "iqm": 0.0,
+          "iqm_ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 1000
+        }
+      },
+      "win_rate": 0.0,
+      "draw_rate": 0.0,
+      "scenarios": {
+        "cases": {
+          "pickup_on_cart": {
+            "policy_rate": 0.2,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.95,
+            "n_seeds": 50,
+            "passed": false
+          },
+          "deposit_unlit": {
+            "policy_rate": 0.04,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": false
+          },
+          "douse_dim_rival": {
+            "policy_rate": 0.0,
+            "scripted_rate": 0.96,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": false
+          },
+          "scare_thief": {
+            "policy_rate": 0.16,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": false
+          },
+          "buy_tool": {
+            "policy_rate": 0.3,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": false
+          },
+          "safe_in_light": {
+            "policy_rate": 0.06,
+            "scripted_rate": 0.58,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": false
+          },
+          "feed_dying_lantern": {
+            "policy_rate": 0.06,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": false
+          },
+          "bell_shades_closing": {
+            "policy_rate": 0.7,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": false
+          },
+          "shade_between_cart": {
+            "policy_rate": 0.0,
+            "scripted_rate": 0.8,
+            "abs_threshold": 0.6,
+            "n_seeds": 50,
+            "passed": false
+          },
+          "hook_from_range": {
+            "policy_rate": 0.22,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": false
+          },
+          "roof_ladder_to_cart": {
+            "policy_rate": 0.0,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.7,
+            "n_seeds": 50,
+            "passed": false
+          }
+        },
+        "n_cases": 11,
+        "n_passed": 0,
+        "all_passed": false
+      },
+      "paired_vs_scripted": {
+        "tallow_score": {
+          "mean_diff": -64.662,
+          "mean_diff_ci95": [
+            -65.68915,
+            -63.654875000000004
+          ],
+          "iqm_diff": -64.748,
+          "iqm_diff_ci95": [
+            -65.93405,
+            -63.59585
+          ],
+          "frac_better": 0.0,
+          "frac_worse": 1.0,
+          "ci_excludes_zero": true
+        },
+        "diff": {
+          "mean_diff": -77.299,
+          "mean_diff_ci95": [
+            -78.870025,
+            -75.703975
+          ],
+          "iqm_diff": -76.798,
+          "iqm_diff_ci95": [
+            -78.5942,
+            -75.15
+          ],
+          "frac_better": 0.002,
+          "frac_worse": 0.998,
+          "ci_excludes_zero": true
+        },
+        "win": {
+          "mean_diff": -0.729,
+          "mean_diff_ci95": [
+            -0.757,
+            -0.701
+          ],
+          "iqm_diff": -0.958,
+          "iqm_diff_ci95": [
+            -1.0,
+            -0.902
+          ],
+          "frac_better": 0.0,
+          "frac_worse": 0.729,
+          "ci_excludes_zero": true
+        },
+        "tallow_lit_at_dawn": {
+          "mean_diff": -2.349,
+          "mean_diff_ci95": [
+            -2.447025,
+            -2.25
+          ],
+          "iqm_diff": -2.186,
+          "iqm_diff_ci95": [
+            -2.31005,
+            -2.078
+          ],
+          "frac_better": 0.0,
+          "frac_worse": 0.878,
+          "ci_excludes_zero": true
+        },
+        "embers_lost_to_shades": {
+          "mean_diff": -0.406,
+          "mean_diff_ci95": [
+            -0.55505,
+            -0.2559750000000001
+          ],
+          "iqm_diff": -0.168,
+          "iqm_diff_ci95": [
+            -0.238,
+            -0.094
+          ],
+          "frac_better": 0.239,
+          "frac_worse": 0.334,
+          "ci_excludes_zero": true
+        }
+      }
+    }
+  },
+  "runs": [
+    {
+      "path": "training/runs/tallow/ppo_seed1/best.json",
+      "training": {
+        "arch": "conv2-fc1-v1",
+        "format_version": 1,
+        "meta": {
+          "seed": 1,
+          "step": 600960,
+          "val": {
+            "val_nights": 32,
+            "val_diff": 20.78125,
+            "val_win_rate": 0.6875,
+            "val_tallow": 65.53125,
+            "val_keeper": 44.75,
+            "val_return": 73.53749999999998,
+            "sval_diff": 19.84375,
+            "sval_win_rate": 0.78125,
+            "sval_tallow": 68.15625,
+            "sval_keeper": 48.3125,
+            "sval_return": 75.34687499999998
+          },
+          "config": {
+            "seed": 1,
+            "total_steps": 1000000,
+            "num_envs": 12,
+            "num_steps": 160,
+            "gamma": 0.995,
+            "gae_lambda": 0.95,
+            "lr": 0.0001,
+            "anneal_lr": true,
+            "update_epochs": 4,
+            "num_minibatches": 4,
+            "clip": 0.2,
+            "clip_vloss": false,
+            "ent_coef": 0.003,
+            "vf_coef": 0.5,
+            "max_grad_norm": 0.5,
+            "districts": 1,
+            "keeper_eps_range": [
+              0,
+              40
+            ],
+            "torch_threads": 4,
+            "eval_every": 200000,
+            "eval_nights": 32,
+            "async_envs": true,
+            "stats_window": 32,
+            "shaping": 1.0,
+            "reward_scale": 0.1,
+            "init_weights": "runs\\tallow\\bc_seed1\\bc.json",
+            "value_warmup_updates": 10
+          }
+        }
+      },
+      "metrics": {
+        "tallow_score": {
+          "mean": 59.37,
+          "mean_ci95": [
+            57.754525,
+            60.87347499999999
+          ],
+          "iqm": 61.722,
+          "iqm_ci95": [
+            59.8619,
+            63.4582
+          ],
+          "n": 1000
+        },
+        "keeper_score": {
+          "mean": 46.12,
+          "mean_ci95": [
+            44.915924999999994,
+            47.36815
+          ],
+          "iqm": 43.876,
+          "iqm_ci95": [
+            42.34375,
+            45.422399999999996
+          ],
+          "n": 1000
+        },
+        "diff": {
+          "mean": 13.25,
+          "mean_ci95": [
+            11.260874999999999,
+            15.114024999999994
+          ],
+          "iqm": 14.438,
+          "iqm_ci95": [
+            12.2959,
+            16.50415
+          ],
+          "n": 1000
+        },
+        "win": {
+          "mean": 0.67,
+          "mean_ci95": [
+            0.641,
+            0.698
+          ],
+          "iqm": 0.84,
+          "iqm_ci95": [
+            0.782,
+            0.896
+          ],
+          "n": 1000
+        },
+        "draw": {
+          "mean": 0.007,
+          "mean_ci95": [
+            0.002,
+            0.013
+          ],
+          "iqm": 0.0,
+          "iqm_ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 1000
+        },
+        "tallow_lit_at_dawn": {
+          "mean": 1.74,
+          "mean_ci95": [
+            1.668,
+            1.81
+          ],
+          "iqm": 1.65,
+          "iqm_ci95": [
+            1.59,
+            1.744
+          ],
+          "n": 1000
+        },
+        "keeper_lit_at_dawn": {
+          "mean": 1.451,
+          "mean_ci95": [
+            1.370975,
+            1.534025
+          ],
+          "iqm": 1.244,
+          "iqm_ci95": [
+            1.1499499999999998,
+            1.344
+          ],
+          "n": 1000
+        },
+        "embers_lost_to_shades": {
+          "mean": 0.526,
+          "mean_ci95": [
+            0.444,
+            0.611
+          ],
+          "iqm": 0.0,
+          "iqm_ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 1000
+        },
+        "times_caught": {
+          "mean": 3.392,
+          "mean_ci95": [
+            2.8699250000000003,
+            4.04505
+          ],
+          "iqm": 0.746,
+          "iqm_ci95": [
+            0.638,
+            0.852
+          ],
+          "n": 1000
+        },
+        "embers_stolen_from_tallow": {
+          "mean": 0.498,
+          "mean_ci95": [
+            0.433975,
+            0.566
+          ],
+          "iqm": 0.066,
+          "iqm_ci95": [
+            0.009950000000000002,
+            0.12
+          ],
+          "n": 1000
+        },
+        "scares": {
+          "mean": 4.852,
+          "mean_ci95": [
+            4.32095,
+            5.427124999999999
+          ],
+          "iqm": 1.926,
+          "iqm_ci95": [
+            1.678,
+            2.18605
+          ],
+          "n": 1000
+        },
+        "embers_recovered": {
+          "mean": 1.645,
+          "mean_ci95": [
+            1.511,
+            1.780025
+          ],
+          "iqm": 1.022,
+          "iqm_ci95": [
+            0.85,
+            1.184
+          ],
+          "n": 1000
+        },
+        "tools_bought": {
+          "mean": 0.298,
+          "mean_ci95": [
+            0.26,
+            0.339
+          ],
+          "iqm": 0.0,
+          "iqm_ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 1000
+        },
+        "tool_uses": {
+          "mean": 0.431,
+          "mean_ci95": [
+            0.362975,
+            0.501
+          ],
+          "iqm": 0.0,
+          "iqm_ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 1000
+        },
+        "pickups": {
+          "mean": 56.411,
+          "mean_ci95": [
+            54.88355,
+            57.83605
+          ],
+          "iqm": 58.202,
+          "iqm_ci95": [
+            56.503899999999994,
+            59.78045
+          ],
+          "n": 1000
+        },
+        "deposits": {
+          "mean": 46.924,
+          "mean_ci95": [
+            45.424949999999995,
+            48.28905
+          ],
+          "iqm": 47.87,
+          "iqm_ci95": [
+            46.14595,
+            49.5202
+          ],
+          "n": 1000
+        },
+        "douses": {
+          "mean": 8.966,
+          "mean_ci95": [
+            8.507,
+            9.3821
+          ],
+          "iqm": 7.676,
+          "iqm_ci95": [
+            7.19585,
+            8.1621
+          ],
+          "n": 1000
+        }
+      },
+      "win_rate": 0.67,
+      "draw_rate": 0.007,
+      "scenarios": {
+        "cases": {
+          "pickup_on_cart": {
+            "policy_rate": 1.0,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.95,
+            "n_seeds": 50,
+            "passed": true
+          },
+          "deposit_unlit": {
+            "policy_rate": 0.82,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": true
+          },
+          "douse_dim_rival": {
+            "policy_rate": 0.7,
+            "scripted_rate": 0.96,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": false
+          },
+          "scare_thief": {
+            "policy_rate": 0.7,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": false
+          },
+          "buy_tool": {
+            "policy_rate": 0.04,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": false
+          },
+          "safe_in_light": {
+            "policy_rate": 0.9,
+            "scripted_rate": 0.58,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": true
+          },
+          "feed_dying_lantern": {
+            "policy_rate": 0.88,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": true
+          },
+          "bell_shades_closing": {
+            "policy_rate": 0.28,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": false
+          },
+          "shade_between_cart": {
+            "policy_rate": 0.72,
+            "scripted_rate": 0.8,
+            "abs_threshold": 0.6,
+            "n_seeds": 50,
+            "passed": true
+          },
+          "hook_from_range": {
+            "policy_rate": 0.74,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": false
+          },
+          "roof_ladder_to_cart": {
+            "policy_rate": 0.2,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.7,
+            "n_seeds": 50,
+            "passed": false
+          }
+        },
+        "n_cases": 11,
+        "n_passed": 5,
+        "all_passed": false
+      },
+      "paired_vs_scripted": {
+        "tallow_score": {
+          "mean_diff": -5.387,
+          "mean_diff_ci95": [
+            -6.872425,
+            -3.887800000000001
+          ],
+          "iqm_diff": -3.808,
+          "iqm_diff_ci95": [
+            -5.46415,
+            -2.1659000000000006
+          ],
+          "frac_better": 0.448,
+          "frac_worse": 0.539,
+          "ci_excludes_zero": true
+        },
+        "diff": {
+          "mean_diff": -3.087,
+          "mean_diff_ci95": [
+            -4.986025,
+            -1.1728750000000008
+          ],
+          "iqm_diff": -2.3,
+          "iqm_diff_ci95": [
+            -4.5100999999999996,
+            -0.19985000000000083
+          ],
+          "frac_better": 0.472,
+          "frac_worse": 0.517,
+          "ci_excludes_zero": true
+        },
+        "win": {
+          "mean_diff": -0.059,
+          "mean_diff_ci95": [
+            -0.097,
+            -0.02097500000000014
+          ],
+          "iqm_diff": 0.0,
+          "iqm_diff_ci95": [
+            0.0,
+            0.0
+          ],
+          "frac_better": 0.154,
+          "frac_worse": 0.213,
+          "ci_excludes_zero": true
+        },
+        "tallow_lit_at_dawn": {
+          "mean_diff": -0.611,
+          "mean_diff_ci95": [
+            -0.721,
+            -0.503
+          ],
+          "iqm_diff": -0.64,
+          "iqm_diff_ci95": [
+            -0.782,
+            -0.4999500000000003
+          ],
+          "frac_better": 0.272,
+          "frac_worse": 0.521,
+          "ci_excludes_zero": true
+        },
+        "embers_lost_to_shades": {
+          "mean_diff": -0.701,
+          "mean_diff_ci95": [
+            -0.863,
+            -0.543
+          ],
+          "iqm_diff": -0.236,
+          "iqm_diff_ci95": [
+            -0.344,
+            -0.17
+          ],
+          "frac_better": 0.137,
+          "frac_worse": 0.364,
+          "ci_excludes_zero": true
+        }
+      },
+      "paired_vs_init": {
+        "tallow_score": {
+          "mean_diff": 19.479,
+          "mean_diff_ci95": [
+            18.135975,
+            20.80605
+          ],
+          "iqm_diff": 18.16,
+          "iqm_diff_ci95": [
+            16.7499,
+            19.586
+          ],
+          "frac_better": 0.819,
+          "frac_worse": 0.158,
+          "ci_excludes_zero": true
+        },
+        "diff": {
+          "mean_diff": 23.981,
+          "mean_diff_ci95": [
+            22.166900000000002,
+            25.6451
+          ],
+          "iqm_diff": 23.206,
+          "iqm_diff_ci95": [
+            21.4598,
+            24.9084
+          ],
+          "frac_better": 0.824,
+          "frac_worse": 0.165,
+          "ci_excludes_zero": true
+        },
+        "win": {
+          "mean_diff": 0.309,
+          "mean_diff_ci95": [
+            0.276,
+            0.342
+          ],
+          "iqm_diff": 0.176,
+          "iqm_diff_ci95": [
+            0.116,
+            0.234
+          ],
+          "frac_better": 0.338,
+          "frac_worse": 0.029,
+          "ci_excludes_zero": true
+        },
+        "tallow_lit_at_dawn": {
+          "mean_diff": 0.445,
+          "mean_diff_ci95": [
+            0.354,
+            0.535
+          ],
+          "iqm_diff": 0.444,
+          "iqm_diff_ci95": [
+            0.376,
+            0.516
+          ],
+          "frac_better": 0.472,
+          "frac_worse": 0.235,
+          "ci_excludes_zero": true
+        },
+        "embers_lost_to_shades": {
+          "mean_diff": -0.921,
+          "mean_diff_ci95": [
+            -1.083,
+            -0.7609750000000002
+          ],
+          "iqm_diff": -0.38,
+          "iqm_diff_ci95": [
+            -0.48805,
+            -0.276
+          ],
+          "frac_better": 0.118,
+          "frac_worse": 0.412,
+          "ci_excludes_zero": true
+        }
+      }
+    },
+    {
+      "path": "training/runs/tallow/ppo_seed2/best.json",
+      "training": {
+        "arch": "conv2-fc1-v1",
+        "format_version": 1,
+        "meta": {
+          "seed": 2,
+          "step": 998400,
+          "val": {
+            "val_nights": 32,
+            "val_diff": 15.78125,
+            "val_win_rate": 0.65625,
+            "val_tallow": 62.90625,
+            "val_keeper": 47.125,
+            "val_return": 70.32812499999997,
+            "sval_diff": 24.0625,
+            "sval_win_rate": 0.8125,
+            "sval_tallow": 71.5625,
+            "sval_keeper": 47.5,
+            "sval_return": 78.85937499999997
+          },
+          "config": {
+            "seed": 2,
+            "total_steps": 1000000,
+            "num_envs": 12,
+            "num_steps": 160,
+            "gamma": 0.995,
+            "gae_lambda": 0.95,
+            "lr": 0.0001,
+            "anneal_lr": true,
+            "update_epochs": 4,
+            "num_minibatches": 4,
+            "clip": 0.2,
+            "clip_vloss": false,
+            "ent_coef": 0.003,
+            "vf_coef": 0.5,
+            "max_grad_norm": 0.5,
+            "districts": 1,
+            "keeper_eps_range": [
+              0,
+              40
+            ],
+            "torch_threads": 4,
+            "eval_every": 200000,
+            "eval_nights": 32,
+            "async_envs": true,
+            "stats_window": 32,
+            "shaping": 1.0,
+            "reward_scale": 0.1,
+            "init_weights": "runs\\tallow\\bc_seed2\\bc.json",
+            "value_warmup_updates": 10
+          }
+        }
+      },
+      "metrics": {
+        "tallow_score": {
+          "mean": 60.68,
+          "mean_ci95": [
+            59.131825,
+            62.192025
+          ],
+          "iqm": 62.458,
+          "iqm_ci95": [
+            60.70775,
+            64.02425
+          ],
+          "n": 1000
+        },
+        "keeper_score": {
+          "mean": 46.548,
+          "mean_ci95": [
+            45.266850000000005,
+            47.783075000000004
+          ],
+          "iqm": 44.15,
+          "iqm_ci95": [
+            42.54565,
+            45.7063
+          ],
+          "n": 1000
+        },
+        "diff": {
+          "mean": 14.132,
+          "mean_ci95": [
+            12.228674999999999,
+            15.934349999999997
+          ],
+          "iqm": 14.056,
+          "iqm_ci95": [
+            11.959950000000001,
+            16.1081
+          ],
+          "n": 1000
+        },
+        "win": {
+          "mean": 0.67,
+          "mean_ci95": [
+            0.64,
+            0.699
+          ],
+          "iqm": 0.84,
+          "iqm_ci95": [
+            0.78,
+            0.898
+          ],
+          "n": 1000
+        },
+        "draw": {
+          "mean": 0.012,
+          "mean_ci95": [
+            0.006,
+            0.019
+          ],
+          "iqm": 0.0,
+          "iqm_ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 1000
+        },
+        "tallow_lit_at_dawn": {
+          "mean": 1.742,
+          "mean_ci95": [
+            1.666975,
+            1.814025
+          ],
+          "iqm": 1.624,
+          "iqm_ci95": [
+            1.55195,
+            1.722
+          ],
+          "n": 1000
+        },
+        "keeper_lit_at_dawn": {
+          "mean": 1.502,
+          "mean_ci95": [
+            1.419975,
+            1.588025
+          ],
+          "iqm": 1.346,
+          "iqm_ci95": [
+            1.246,
+            1.428
+          ],
+          "n": 1000
+        },
+        "embers_lost_to_shades": {
+          "mean": 0.629,
+          "mean_ci95": [
+            0.545975,
+            0.7220249999999998
+          ],
+          "iqm": 0.0,
+          "iqm_ci95": [
+            0.0,
+            0.04
+          ],
+          "n": 1000
+        },
+        "times_caught": {
+          "mean": 2.985,
+          "mean_ci95": [
+            2.4598999999999998,
+            3.58405
+          ],
+          "iqm": 0.86,
+          "iqm_ci95": [
+            0.754,
+            0.964
+          ],
+          "n": 1000
+        },
+        "embers_stolen_from_tallow": {
+          "mean": 0.416,
+          "mean_ci95": [
+            0.354,
+            0.483
+          ],
+          "iqm": 0.0,
+          "iqm_ci95": [
+            0.0,
+            0.02
+          ],
+          "n": 1000
+        },
+        "scares": {
+          "mean": 4.571,
+          "mean_ci95": [
+            4.057975,
+            5.068
+          ],
+          "iqm": 1.678,
+          "iqm_ci95": [
+            1.4259499999999998,
+            1.9800499999999996
+          ],
+          "n": 1000
+        },
+        "embers_recovered": {
+          "mean": 1.682,
+          "mean_ci95": [
+            1.53795,
+            1.828
+          ],
+          "iqm": 0.93,
+          "iqm_ci95": [
+            0.756,
+            1.1060499999999998
+          ],
+          "n": 1000
+        },
+        "tools_bought": {
+          "mean": 0.143,
+          "mean_ci95": [
+            0.117975,
+            0.171
+          ],
+          "iqm": 0.0,
+          "iqm_ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 1000
+        },
+        "tool_uses": {
+          "mean": 0.154,
+          "mean_ci95": [
+            0.119,
+            0.193
+          ],
+          "iqm": 0.0,
+          "iqm_ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 1000
+        },
+        "pickups": {
+          "mean": 57.502,
+          "mean_ci95": [
+            56.08785,
+            58.9141
+          ],
+          "iqm": 58.998,
+          "iqm_ci95": [
+            57.37195,
+            60.5021
+          ],
+          "n": 1000
+        },
+        "deposits": {
+          "mean": 48.238,
+          "mean_ci95": [
+            46.889925,
+            49.574025
+          ],
+          "iqm": 48.642,
+          "iqm_ci95": [
+            47.06555,
+            50.068099999999994
+          ],
+          "n": 1000
+        },
+        "douses": {
+          "mean": 8.958,
+          "mean_ci95": [
+            8.493924999999999,
+            9.463024999999998
+          ],
+          "iqm": 7.324,
+          "iqm_ci95": [
+            6.846,
+            7.8361
+          ],
+          "n": 1000
+        }
+      },
+      "win_rate": 0.67,
+      "draw_rate": 0.012,
+      "scenarios": {
+        "cases": {
+          "pickup_on_cart": {
+            "policy_rate": 1.0,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.95,
+            "n_seeds": 50,
+            "passed": true
+          },
+          "deposit_unlit": {
+            "policy_rate": 0.86,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": true
+          },
+          "douse_dim_rival": {
+            "policy_rate": 0.72,
+            "scripted_rate": 0.96,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": false
+          },
+          "scare_thief": {
+            "policy_rate": 0.62,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": false
+          },
+          "buy_tool": {
+            "policy_rate": 0.02,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": false
+          },
+          "safe_in_light": {
+            "policy_rate": 0.84,
+            "scripted_rate": 0.58,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": true
+          },
+          "feed_dying_lantern": {
+            "policy_rate": 0.86,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": true
+          },
+          "bell_shades_closing": {
+            "policy_rate": 0.1,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": false
+          },
+          "shade_between_cart": {
+            "policy_rate": 0.72,
+            "scripted_rate": 0.8,
+            "abs_threshold": 0.6,
+            "n_seeds": 50,
+            "passed": true
+          },
+          "hook_from_range": {
+            "policy_rate": 0.5,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": false
+          },
+          "roof_ladder_to_cart": {
+            "policy_rate": 0.28,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.7,
+            "n_seeds": 50,
+            "passed": false
+          }
+        },
+        "n_cases": 11,
+        "n_passed": 5,
+        "all_passed": false
+      },
+      "paired_vs_scripted": {
+        "tallow_score": {
+          "mean_diff": -4.077,
+          "mean_diff_ci95": [
+            -5.6361,
+            -2.523450000000003
+          ],
+          "iqm_diff": -3.36,
+          "iqm_diff_ci95": [
+            -4.9807500000000005,
+            -1.744
+          ],
+          "frac_better": 0.44,
+          "frac_worse": 0.544,
+          "ci_excludes_zero": true
+        },
+        "diff": {
+          "mean_diff": -2.205,
+          "mean_diff_ci95": [
+            -4.160025,
+            -0.29895000000000027
+          ],
+          "iqm_diff": -2.594,
+          "iqm_diff_ci95": [
+            -4.78205,
+            -0.5217000000000016
+          ],
+          "frac_better": 0.451,
+          "frac_worse": 0.536,
+          "ci_excludes_zero": true
+        },
+        "win": {
+          "mean_diff": -0.059,
+          "mean_diff_ci95": [
+            -0.097025,
+            -0.023
+          ],
+          "iqm_diff": 0.0,
+          "iqm_diff_ci95": [
+            0.0,
+            0.0
+          ],
+          "frac_better": 0.147,
+          "frac_worse": 0.206,
+          "ci_excludes_zero": true
+        },
+        "tallow_lit_at_dawn": {
+          "mean_diff": -0.609,
+          "mean_diff_ci95": [
+            -0.723025,
+            -0.4949750000000001
+          ],
+          "iqm_diff": -0.588,
+          "iqm_diff_ci95": [
+            -0.734,
+            -0.44
+          ],
+          "frac_better": 0.276,
+          "frac_worse": 0.518,
+          "ci_excludes_zero": true
+        },
+        "embers_lost_to_shades": {
+          "mean_diff": -0.598,
+          "mean_diff_ci95": [
+            -0.75505,
+            -0.44
+          ],
+          "iqm_diff": -0.228,
+          "iqm_diff_ci95": [
+            -0.336,
+            -0.1619500000000003
+          ],
+          "frac_better": 0.167,
+          "frac_worse": 0.36,
+          "ci_excludes_zero": true
+        }
+      },
+      "paired_vs_init": {
+        "tallow_score": {
+          "mean_diff": 22.37,
+          "mean_diff_ci95": [
+            20.862975,
+            23.834025
+          ],
+          "iqm_diff": 22.472,
+          "iqm_diff_ci95": [
+            20.88195,
+            24.04245
+          ],
+          "frac_better": 0.829,
+          "frac_worse": 0.155,
+          "ci_excludes_zero": true
+        },
+        "diff": {
+          "mean_diff": 26.831,
+          "mean_diff_ci95": [
+            24.953975,
+            28.628075
+          ],
+          "iqm_diff": 26.524,
+          "iqm_diff_ci95": [
+            24.6618,
+            28.4681
+          ],
+          "frac_better": 0.835,
+          "frac_worse": 0.153,
+          "ci_excludes_zero": true
+        },
+        "win": {
+          "mean_diff": 0.353,
+          "mean_diff_ci95": [
+            0.319,
+            0.3860249999999999
+          ],
+          "iqm_diff": 0.282,
+          "iqm_diff_ci95": [
+            0.22,
+            0.344
+          ],
+          "frac_better": 0.391,
+          "frac_worse": 0.038,
+          "ci_excludes_zero": true
+        },
+        "tallow_lit_at_dawn": {
+          "mean_diff": 0.517,
+          "mean_diff_ci95": [
+            0.412975,
+            0.62
+          ],
+          "iqm_diff": 0.55,
+          "iqm_diff_ci95": [
+            0.406,
+            0.6700499999999998
+          ],
+          "frac_better": 0.506,
+          "frac_worse": 0.256,
+          "ci_excludes_zero": true
+        },
+        "embers_lost_to_shades": {
+          "mean_diff": -0.982,
+          "mean_diff_ci95": [
+            -1.1500249999999999,
+            -0.8109750000000002
+          ],
+          "iqm_diff": -0.418,
+          "iqm_diff_ci95": [
+            -0.528,
+            -0.306
+          ],
+          "frac_better": 0.137,
+          "frac_worse": 0.43,
+          "ci_excludes_zero": true
+        }
+      }
+    },
+    {
+      "path": "training/runs/tallow/ppo_seed3/best.json",
+      "training": {
+        "arch": "conv2-fc1-v1",
+        "format_version": 1,
+        "meta": {
+          "seed": 3,
+          "step": 800640,
+          "val": {
+            "val_nights": 32,
+            "val_diff": 12.71875,
+            "val_win_rate": 0.59375,
+            "val_tallow": 60.84375,
+            "val_keeper": 48.125,
+            "val_return": 70.07187499999998,
+            "sval_diff": 27.40625,
+            "sval_win_rate": 0.84375,
+            "sval_tallow": 73.46875,
+            "sval_keeper": 46.0625,
+            "sval_return": 80.95937499999997
+          },
+          "config": {
+            "seed": 3,
+            "total_steps": 1000000,
+            "num_envs": 12,
+            "num_steps": 160,
+            "gamma": 0.995,
+            "gae_lambda": 0.95,
+            "lr": 0.0001,
+            "anneal_lr": true,
+            "update_epochs": 4,
+            "num_minibatches": 4,
+            "clip": 0.2,
+            "clip_vloss": false,
+            "ent_coef": 0.003,
+            "vf_coef": 0.5,
+            "max_grad_norm": 0.5,
+            "districts": 1,
+            "keeper_eps_range": [
+              0,
+              40
+            ],
+            "torch_threads": 4,
+            "eval_every": 200000,
+            "eval_nights": 32,
+            "async_envs": true,
+            "stats_window": 32,
+            "shaping": 1.0,
+            "reward_scale": 0.1,
+            "init_weights": "runs\\tallow\\bc_seed3\\bc.json",
+            "value_warmup_updates": 10
+          }
+        }
+      },
+      "metrics": {
+        "tallow_score": {
+          "mean": 59.574,
+          "mean_ci95": [
+            57.999975,
+            61.037
+          ],
+          "iqm": 61.128,
+          "iqm_ci95": [
+            59.27985,
+            62.7802
+          ],
+          "n": 1000
+        },
+        "keeper_score": {
+          "mean": 46.972,
+          "mean_ci95": [
+            45.76775,
+            48.229099999999995
+          ],
+          "iqm": 44.376,
+          "iqm_ci95": [
+            42.872,
+            45.93615
+          ],
+          "n": 1000
+        },
+        "diff": {
+          "mean": 12.602,
+          "mean_ci95": [
+            10.583549999999999,
+            14.516524999999998
+          ],
+          "iqm": 13.288,
+          "iqm_ci95": [
+            10.92595,
+            15.4621
+          ],
+          "n": 1000
+        },
+        "win": {
+          "mean": 0.639,
+          "mean_ci95": [
+            0.608,
+            0.6680249999999999
+          ],
+          "iqm": 0.778,
+          "iqm_ci95": [
+            0.716,
+            0.8360499999999997
+          ],
+          "n": 1000
+        },
+        "draw": {
+          "mean": 0.011,
+          "mean_ci95": [
+            0.005,
+            0.018
+          ],
+          "iqm": 0.0,
+          "iqm_ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 1000
+        },
+        "tallow_lit_at_dawn": {
+          "mean": 1.724,
+          "mean_ci95": [
+            1.653,
+            1.794025
+          ],
+          "iqm": 1.64,
+          "iqm_ci95": [
+            1.578,
+            1.738
+          ],
+          "n": 1000
+        },
+        "keeper_lit_at_dawn": {
+          "mean": 1.615,
+          "mean_ci95": [
+            1.529,
+            1.699
+          ],
+          "iqm": 1.418,
+          "iqm_ci95": [
+            1.348,
+            1.486
+          ],
+          "n": 1000
+        },
+        "embers_lost_to_shades": {
+          "mean": 1.217,
+          "mean_ci95": [
+            1.076,
+            1.362025
+          ],
+          "iqm": 0.294,
+          "iqm_ci95": [
+            0.18,
+            0.402
+          ],
+          "n": 1000
+        },
+        "times_caught": {
+          "mean": 5.236,
+          "mean_ci95": [
+            4.3919250000000005,
+            6.166299999999999
+          ],
+          "iqm": 1.258,
+          "iqm_ci95": [
+            1.10595,
+            1.414
+          ],
+          "n": 1000
+        },
+        "embers_stolen_from_tallow": {
+          "mean": 0.405,
+          "mean_ci95": [
+            0.345,
+            0.468
+          ],
+          "iqm": 0.0,
+          "iqm_ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 1000
+        },
+        "scares": {
+          "mean": 5.54,
+          "mean_ci95": [
+            4.994,
+            6.116025
+          ],
+          "iqm": 2.312,
+          "iqm_ci95": [
+            1.992,
+            2.666
+          ],
+          "n": 1000
+        },
+        "embers_recovered": {
+          "mean": 1.753,
+          "mean_ci95": [
+            1.610975,
+            1.8960249999999998
+          ],
+          "iqm": 1.022,
+          "iqm_ci95": [
+            0.856,
+            1.19
+          ],
+          "n": 1000
+        },
+        "tools_bought": {
+          "mean": 0.177,
+          "mean_ci95": [
+            0.151,
+            0.205
+          ],
+          "iqm": 0.0,
+          "iqm_ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 1000
+        },
+        "tool_uses": {
+          "mean": 0.241,
+          "mean_ci95": [
+            0.192,
+            0.292
+          ],
+          "iqm": 0.0,
+          "iqm_ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 1000
+        },
+        "pickups": {
+          "mean": 57.041,
+          "mean_ci95": [
+            55.57085,
+            58.421099999999996
+          ],
+          "iqm": 58.326,
+          "iqm_ci95": [
+            56.59175,
+            59.88415
+          ],
+          "n": 1000
+        },
+        "deposits": {
+          "mean": 47.196,
+          "mean_ci95": [
+            45.790724999999995,
+            48.5612
+          ],
+          "iqm": 47.23,
+          "iqm_ci95": [
+            45.66995,
+            48.7761
+          ],
+          "n": 1000
+        },
+        "douses": {
+          "mean": 8.93,
+          "mean_ci95": [
+            8.45395,
+            9.43005
+          ],
+          "iqm": 7.384,
+          "iqm_ci95": [
+            6.87185,
+            7.90205
+          ],
+          "n": 1000
+        }
+      },
+      "win_rate": 0.639,
+      "draw_rate": 0.011,
+      "scenarios": {
+        "cases": {
+          "pickup_on_cart": {
+            "policy_rate": 1.0,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.95,
+            "n_seeds": 50,
+            "passed": true
+          },
+          "deposit_unlit": {
+            "policy_rate": 0.82,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": true
+          },
+          "douse_dim_rival": {
+            "policy_rate": 0.66,
+            "scripted_rate": 0.96,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": false
+          },
+          "scare_thief": {
+            "policy_rate": 0.68,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": false
+          },
+          "buy_tool": {
+            "policy_rate": 0.04,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": false
+          },
+          "safe_in_light": {
+            "policy_rate": 0.88,
+            "scripted_rate": 0.58,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": true
+          },
+          "feed_dying_lantern": {
+            "policy_rate": 0.86,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": true
+          },
+          "bell_shades_closing": {
+            "policy_rate": 0.08,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": false
+          },
+          "shade_between_cart": {
+            "policy_rate": 0.66,
+            "scripted_rate": 0.8,
+            "abs_threshold": 0.6,
+            "n_seeds": 50,
+            "passed": true
+          },
+          "hook_from_range": {
+            "policy_rate": 0.56,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": false
+          },
+          "roof_ladder_to_cart": {
+            "policy_rate": 0.14,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.7,
+            "n_seeds": 50,
+            "passed": false
+          }
+        },
+        "n_cases": 11,
+        "n_passed": 5,
+        "all_passed": false
+      },
+      "paired_vs_scripted": {
+        "tallow_score": {
+          "mean_diff": -5.183,
+          "mean_diff_ci95": [
+            -6.811,
+            -3.57195
+          ],
+          "iqm_diff": -4.626,
+          "iqm_diff_ci95": [
+            -6.3542000000000005,
+            -2.8877500000000014
+          ],
+          "frac_better": 0.414,
+          "frac_worse": 0.568,
+          "ci_excludes_zero": true
+        },
+        "diff": {
+          "mean_diff": -3.735,
+          "mean_diff_ci95": [
+            -5.6381,
+            -1.8139500000000004
+          ],
+          "iqm_diff": -3.398,
+          "iqm_diff_ci95": [
+            -5.504049999999999,
+            -1.3338000000000012
+          ],
+          "frac_better": 0.45,
+          "frac_worse": 0.541,
+          "ci_excludes_zero": true
+        },
+        "win": {
+          "mean_diff": -0.09,
+          "mean_diff_ci95": [
+            -0.130025,
+            -0.056
+          ],
+          "iqm_diff": 0.0,
+          "iqm_diff_ci95": [
+            0.0,
+            0.0
+          ],
+          "frac_better": 0.13,
+          "frac_worse": 0.22,
+          "ci_excludes_zero": true
+        },
+        "tallow_lit_at_dawn": {
+          "mean_diff": -0.627,
+          "mean_diff_ci95": [
+            -0.734025,
+            -0.518
+          ],
+          "iqm_diff": -0.63,
+          "iqm_diff_ci95": [
+            -0.756,
+            -0.478
+          ],
+          "frac_better": 0.26,
+          "frac_worse": 0.515,
+          "ci_excludes_zero": true
+        },
+        "embers_lost_to_shades": {
+          "mean_diff": -0.01,
+          "mean_diff_ci95": [
+            -0.20205,
+            0.18102499999999985
+          ],
+          "iqm_diff": -0.102,
+          "iqm_diff_ci95": [
+            -0.21,
+            -0.009950000000000273
+          ],
+          "frac_better": 0.275,
+          "frac_worse": 0.326,
+          "ci_excludes_zero": false
+        }
+      },
+      "paired_vs_init": {
+        "tallow_score": {
+          "mean_diff": 22.733,
+          "mean_diff_ci95": [
+            21.336199999999998,
+            24.208349999999996
+          ],
+          "iqm_diff": 21.654,
+          "iqm_diff_ci95": [
+            20.12185,
+            23.2282
+          ],
+          "frac_better": 0.839,
+          "frac_worse": 0.143,
+          "ci_excludes_zero": true
+        },
+        "diff": {
+          "mean_diff": 26.643,
+          "mean_diff_ci95": [
+            24.812,
+            28.567225
+          ],
+          "iqm_diff": 24.966,
+          "iqm_diff_ci95": [
+            22.993949999999998,
+            27.01005
+          ],
+          "frac_better": 0.828,
+          "frac_worse": 0.161,
+          "ci_excludes_zero": true
+        },
+        "win": {
+          "mean_diff": 0.333,
+          "mean_diff_ci95": [
+            0.299,
+            0.369
+          ],
+          "iqm_diff": 0.244,
+          "iqm_diff_ci95": [
+            0.184,
+            0.304
+          ],
+          "frac_better": 0.372,
+          "frac_worse": 0.039,
+          "ci_excludes_zero": true
+        },
+        "tallow_lit_at_dawn": {
+          "mean_diff": 0.475,
+          "mean_diff_ci95": [
+            0.376,
+            0.5630249999999998
+          ],
+          "iqm_diff": 0.502,
+          "iqm_diff_ci95": [
+            0.38595,
+            0.604
+          ],
+          "frac_better": 0.498,
+          "frac_worse": 0.251,
+          "ci_excludes_zero": true
+        },
+        "embers_lost_to_shades": {
+          "mean_diff": -0.418,
+          "mean_diff_ci95": [
+            -0.606025,
+            -0.2289500000000003
+          ],
+          "iqm_diff": -0.294,
+          "iqm_diff_ci95": [
+            -0.396,
+            -0.198
+          ],
+          "frac_better": 0.244,
+          "frac_worse": 0.39,
+          "ci_excludes_zero": true
+        }
+      }
+    },
+    {
+      "path": "training/runs/tallow/ppo_seed4/best.json",
+      "training": {
+        "arch": "conv2-fc1-v1",
+        "format_version": 1,
+        "meta": {
+          "seed": 4,
+          "step": 800640,
+          "val": {
+            "val_nights": 32,
+            "val_diff": 19.5,
+            "val_win_rate": 0.8125,
+            "val_tallow": 64.9375,
+            "val_keeper": 45.4375,
+            "val_return": 73.08437499999997,
+            "sval_diff": 22.90625,
+            "sval_win_rate": 0.8125,
+            "sval_tallow": 69.375,
+            "sval_keeper": 46.46875,
+            "sval_return": 76.29999999999995
+          },
+          "config": {
+            "seed": 4,
+            "total_steps": 1000000,
+            "num_envs": 12,
+            "num_steps": 160,
+            "gamma": 0.995,
+            "gae_lambda": 0.95,
+            "lr": 0.0001,
+            "anneal_lr": true,
+            "update_epochs": 4,
+            "num_minibatches": 4,
+            "clip": 0.2,
+            "clip_vloss": false,
+            "ent_coef": 0.003,
+            "vf_coef": 0.5,
+            "max_grad_norm": 0.5,
+            "districts": 1,
+            "keeper_eps_range": [
+              0,
+              40
+            ],
+            "torch_threads": 4,
+            "eval_every": 200000,
+            "eval_nights": 32,
+            "async_envs": true,
+            "stats_window": 32,
+            "shaping": 1.0,
+            "reward_scale": 0.1,
+            "init_weights": "runs\\tallow\\bc_seed4\\bc.json",
+            "value_warmup_updates": 10
+          }
+        }
+      },
+      "metrics": {
+        "tallow_score": {
+          "mean": 60.993,
+          "mean_ci95": [
+            59.377975,
+            62.568075
+          ],
+          "iqm": 62.82,
+          "iqm_ci95": [
+            60.9079,
+            64.60205
+          ],
+          "n": 1000
+        },
+        "keeper_score": {
+          "mean": 46.833,
+          "mean_ci95": [
+            45.612925,
+            48.054175
+          ],
+          "iqm": 44.734,
+          "iqm_ci95": [
+            43.28165,
+            46.202099999999994
+          ],
+          "n": 1000
+        },
+        "diff": {
+          "mean": 14.16,
+          "mean_ci95": [
+            12.162825,
+            16.142075
+          ],
+          "iqm": 14.938,
+          "iqm_ci95": [
+            12.80585,
+            17.086249999999996
+          ],
+          "n": 1000
+        },
+        "win": {
+          "mean": 0.675,
+          "mean_ci95": [
+            0.646,
+            0.703
+          ],
+          "iqm": 0.85,
+          "iqm_ci95": [
+            0.792,
+            0.906
+          ],
+          "n": 1000
+        },
+        "draw": {
+          "mean": 0.013,
+          "mean_ci95": [
+            0.006,
+            0.02
+          ],
+          "iqm": 0.0,
+          "iqm_ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 1000
+        },
+        "tallow_lit_at_dawn": {
+          "mean": 1.72,
+          "mean_ci95": [
+            1.649,
+            1.794
+          ],
+          "iqm": 1.624,
+          "iqm_ci95": [
+            1.562,
+            1.714
+          ],
+          "n": 1000
+        },
+        "keeper_lit_at_dawn": {
+          "mean": 1.664,
+          "mean_ci95": [
+            1.575,
+            1.749
+          ],
+          "iqm": 1.466,
+          "iqm_ci95": [
+            1.4059499999999998,
+            1.5440499999999997
+          ],
+          "n": 1000
+        },
+        "embers_lost_to_shades": {
+          "mean": 0.7,
+          "mean_ci95": [
+            0.592,
+            0.8210249999999998
+          ],
+          "iqm": 0.0,
+          "iqm_ci95": [
+            0.0,
+            0.012049999999999728
+          ],
+          "n": 1000
+        },
+        "times_caught": {
+          "mean": 5.616,
+          "mean_ci95": [
+            4.673975,
+            6.5791249999999994
+          ],
+          "iqm": 0.992,
+          "iqm_ci95": [
+            0.858,
+            1.1340499999999996
+          ],
+          "n": 1000
+        },
+        "embers_stolen_from_tallow": {
+          "mean": 0.354,
+          "mean_ci95": [
+            0.305975,
+            0.408
+          ],
+          "iqm": 0.0,
+          "iqm_ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 1000
+        },
+        "scares": {
+          "mean": 3.317,
+          "mean_ci95": [
+            2.9,
+            3.74405
+          ],
+          "iqm": 0.952,
+          "iqm_ci95": [
+            0.798,
+            1.1120499999999998
+          ],
+          "n": 1000
+        },
+        "embers_recovered": {
+          "mean": 1.23,
+          "mean_ci95": [
+            1.116,
+            1.338
+          ],
+          "iqm": 0.53,
+          "iqm_ci95": [
+            0.416,
+            0.644
+          ],
+          "n": 1000
+        },
+        "tools_bought": {
+          "mean": 0.098,
+          "mean_ci95": [
+            0.078,
+            0.117
+          ],
+          "iqm": 0.0,
+          "iqm_ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 1000
+        },
+        "tool_uses": {
+          "mean": 0.041,
+          "mean_ci95": [
+            0.023,
+            0.059
+          ],
+          "iqm": 0.0,
+          "iqm_ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 1000
+        },
+        "pickups": {
+          "mean": 58.321,
+          "mean_ci95": [
+            56.78995,
+            59.777025
+          ],
+          "iqm": 59.788,
+          "iqm_ci95": [
+            58.06995,
+            61.43625
+          ],
+          "n": 1000
+        },
+        "deposits": {
+          "mean": 49.054,
+          "mean_ci95": [
+            47.559725,
+            50.477275
+          ],
+          "iqm": 49.7,
+          "iqm_ci95": [
+            47.97195,
+            51.31205
+          ],
+          "n": 1000
+        },
+        "douses": {
+          "mean": 8.499,
+          "mean_ci95": [
+            8.035974999999999,
+            8.975
+          ],
+          "iqm": 6.96,
+          "iqm_ci95": [
+            6.508,
+            7.46005
+          ],
+          "n": 1000
+        }
+      },
+      "win_rate": 0.675,
+      "draw_rate": 0.013,
+      "scenarios": {
+        "cases": {
+          "pickup_on_cart": {
+            "policy_rate": 1.0,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.95,
+            "n_seeds": 50,
+            "passed": true
+          },
+          "deposit_unlit": {
+            "policy_rate": 0.88,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": true
+          },
+          "douse_dim_rival": {
+            "policy_rate": 0.74,
+            "scripted_rate": 0.96,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": false
+          },
+          "scare_thief": {
+            "policy_rate": 0.62,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": false
+          },
+          "buy_tool": {
+            "policy_rate": 0.02,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": false
+          },
+          "safe_in_light": {
+            "policy_rate": 0.8,
+            "scripted_rate": 0.58,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": true
+          },
+          "feed_dying_lantern": {
+            "policy_rate": 0.84,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": true
+          },
+          "bell_shades_closing": {
+            "policy_rate": 0.0,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": false
+          },
+          "shade_between_cart": {
+            "policy_rate": 0.78,
+            "scripted_rate": 0.8,
+            "abs_threshold": 0.6,
+            "n_seeds": 50,
+            "passed": true
+          },
+          "hook_from_range": {
+            "policy_rate": 0.2,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": false
+          },
+          "roof_ladder_to_cart": {
+            "policy_rate": 0.24,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.7,
+            "n_seeds": 50,
+            "passed": false
+          }
+        },
+        "n_cases": 11,
+        "n_passed": 5,
+        "all_passed": false
+      },
+      "paired_vs_scripted": {
+        "tallow_score": {
+          "mean_diff": -3.764,
+          "mean_diff_ci95": [
+            -5.367225,
+            -2.2837500000000013
+          ],
+          "iqm_diff": -2.792,
+          "iqm_diff_ci95": [
+            -4.496,
+            -1.222
+          ],
+          "frac_better": 0.449,
+          "frac_worse": 0.54,
+          "ci_excludes_zero": true
+        },
+        "diff": {
+          "mean_diff": -2.177,
+          "mean_diff_ci95": [
+            -4.1204,
+            -0.3399500000000003
+          ],
+          "iqm_diff": -1.458,
+          "iqm_diff_ci95": [
+            -3.44825,
+            0.4161999999999989
+          ],
+          "frac_better": 0.47,
+          "frac_worse": 0.516,
+          "ci_excludes_zero": true
+        },
+        "win": {
+          "mean_diff": -0.054,
+          "mean_diff_ci95": [
+            -0.092,
+            -0.016
+          ],
+          "iqm_diff": 0.0,
+          "iqm_diff_ci95": [
+            0.0,
+            0.0
+          ],
+          "frac_better": 0.147,
+          "frac_worse": 0.201,
+          "ci_excludes_zero": true
+        },
+        "tallow_lit_at_dawn": {
+          "mean_diff": -0.631,
+          "mean_diff_ci95": [
+            -0.743025,
+            -0.521
+          ],
+          "iqm_diff": -0.568,
+          "iqm_diff_ci95": [
+            -0.706,
+            -0.424
+          ],
+          "frac_better": 0.267,
+          "frac_worse": 0.506,
+          "ci_excludes_zero": true
+        },
+        "embers_lost_to_shades": {
+          "mean_diff": -0.527,
+          "mean_diff_ci95": [
+            -0.708025,
+            -0.3489750000000001
+          ],
+          "iqm_diff": -0.214,
+          "iqm_diff_ci95": [
+            -0.318,
+            -0.154
+          ],
+          "frac_better": 0.166,
+          "frac_worse": 0.356,
+          "ci_excludes_zero": true
+        }
+      },
+      "paired_vs_init": {
+        "tallow_score": {
+          "mean_diff": 25.1,
+          "mean_diff_ci95": [
+            23.55295,
+            26.666075
+          ],
+          "iqm_diff": 24.606,
+          "iqm_diff_ci95": [
+            22.8719,
+            26.36405
+          ],
+          "frac_better": 0.829,
+          "frac_worse": 0.16,
+          "ci_excludes_zero": true
+        },
+        "diff": {
+          "mean_diff": 29.022,
+          "mean_diff_ci95": [
+            27.061225,
+            30.9182
+          ],
+          "iqm_diff": 27.914,
+          "iqm_diff_ci95": [
+            25.7399,
+            30.08805
+          ],
+          "frac_better": 0.811,
+          "frac_worse": 0.178,
+          "ci_excludes_zero": true
+        },
+        "win": {
+          "mean_diff": 0.379,
+          "mean_diff_ci95": [
+            0.345,
+            0.413
+          ],
+          "iqm_diff": 0.314,
+          "iqm_diff_ci95": [
+            0.25395,
+            0.374
+          ],
+          "frac_better": 0.407,
+          "frac_worse": 0.028,
+          "ci_excludes_zero": true
+        },
+        "tallow_lit_at_dawn": {
+          "mean_diff": 0.51,
+          "mean_diff_ci95": [
+            0.421,
+            0.6050249999999998
+          ],
+          "iqm_diff": 0.526,
+          "iqm_diff_ci95": [
+            0.464,
+            0.6280499999999998
+          ],
+          "frac_better": 0.513,
+          "frac_worse": 0.229,
+          "ci_excludes_zero": true
+        },
+        "embers_lost_to_shades": {
+          "mean_diff": -0.525,
+          "mean_diff_ci95": [
+            -0.685,
+            -0.3729750000000001
+          ],
+          "iqm_diff": -0.228,
+          "iqm_diff_ci95": [
+            -0.338,
+            -0.172
+          ],
+          "frac_better": 0.152,
+          "frac_worse": 0.364,
+          "ci_excludes_zero": true
+        }
+      }
+    },
+    {
+      "path": "training/runs/tallow/ppo_seed5/best.json",
+      "training": {
+        "arch": "conv2-fc1-v1",
+        "format_version": 1,
+        "meta": {
+          "seed": 5,
+          "step": 998400,
+          "val": {
+            "val_nights": 32,
+            "val_diff": 24.0,
+            "val_win_rate": 0.75,
+            "val_tallow": 68.34375,
+            "val_keeper": 44.34375,
+            "val_return": 75.75937499999996,
+            "sval_diff": 29.03125,
+            "sval_win_rate": 0.84375,
+            "sval_tallow": 75.34375,
+            "sval_keeper": 46.3125,
+            "sval_return": 83.04687499999994
+          },
+          "config": {
+            "seed": 5,
+            "total_steps": 1000000,
+            "num_envs": 12,
+            "num_steps": 160,
+            "gamma": 0.995,
+            "gae_lambda": 0.95,
+            "lr": 0.0001,
+            "anneal_lr": true,
+            "update_epochs": 4,
+            "num_minibatches": 4,
+            "clip": 0.2,
+            "clip_vloss": false,
+            "ent_coef": 0.003,
+            "vf_coef": 0.5,
+            "max_grad_norm": 0.5,
+            "districts": 1,
+            "keeper_eps_range": [
+              0,
+              40
+            ],
+            "torch_threads": 4,
+            "eval_every": 200000,
+            "eval_nights": 32,
+            "async_envs": true,
+            "stats_window": 32,
+            "shaping": 1.0,
+            "reward_scale": 0.1,
+            "init_weights": "runs\\tallow\\bc_seed5\\bc.json",
+            "value_warmup_updates": 10
+          }
+        }
+      },
+      "metrics": {
+        "tallow_score": {
+          "mean": 63.799,
+          "mean_ci95": [
+            62.1339,
+            65.434325
+          ],
+          "iqm": 66.62,
+          "iqm_ci95": [
+            64.66995,
+            68.5321
+          ],
+          "n": 1000
+        },
+        "keeper_score": {
+          "mean": 47.284,
+          "mean_ci95": [
+            45.99985,
+            48.554
+          ],
+          "iqm": 44.942,
+          "iqm_ci95": [
+            43.27,
+            46.55225
+          ],
+          "n": 1000
+        },
+        "diff": {
+          "mean": 16.515,
+          "mean_ci95": [
+            14.413825,
+            18.630025
+          ],
+          "iqm": 18.27,
+          "iqm_ci95": [
+            15.88915,
+            20.64015
+          ],
+          "n": 1000
+        },
+        "win": {
+          "mean": 0.688,
+          "mean_ci95": [
+            0.66,
+            0.717
+          ],
+          "iqm": 0.876,
+          "iqm_ci95": [
+            0.82,
+            0.934
+          ],
+          "n": 1000
+        },
+        "draw": {
+          "mean": 0.007,
+          "mean_ci95": [
+            0.002,
+            0.012
+          ],
+          "iqm": 0.0,
+          "iqm_ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 1000
+        },
+        "tallow_lit_at_dawn": {
+          "mean": 1.824,
+          "mean_ci95": [
+            1.75,
+            1.901
+          ],
+          "iqm": 1.794,
+          "iqm_ci95": [
+            1.69,
+            1.9
+          ],
+          "n": 1000
+        },
+        "keeper_lit_at_dawn": {
+          "mean": 1.569,
+          "mean_ci95": [
+            1.475,
+            1.658
+          ],
+          "iqm": 1.346,
+          "iqm_ci95": [
+            1.244,
+            1.426
+          ],
+          "n": 1000
+        },
+        "embers_lost_to_shades": {
+          "mean": 1.046,
+          "mean_ci95": [
+            0.922,
+            1.173
+          ],
+          "iqm": 0.186,
+          "iqm_ci95": [
+            0.126,
+            0.276
+          ],
+          "n": 1000
+        },
+        "times_caught": {
+          "mean": 7.461,
+          "mean_ci95": [
+            6.25595,
+            8.76325
+          ],
+          "iqm": 1.972,
+          "iqm_ci95": [
+            1.78595,
+            2.136
+          ],
+          "n": 1000
+        },
+        "embers_stolen_from_tallow": {
+          "mean": 0.466,
+          "mean_ci95": [
+            0.408,
+            0.5240249999999999
+          ],
+          "iqm": 0.012,
+          "iqm_ci95": [
+            0.0,
+            0.066
+          ],
+          "n": 1000
+        },
+        "scares": {
+          "mean": 5.037,
+          "mean_ci95": [
+            4.52975,
+            5.578025
+          ],
+          "iqm": 2.022,
+          "iqm_ci95": [
+            1.762,
+            2.3080499999999997
+          ],
+          "n": 1000
+        },
+        "embers_recovered": {
+          "mean": 1.817,
+          "mean_ci95": [
+            1.668975,
+            1.961025
+          ],
+          "iqm": 1.034,
+          "iqm_ci95": [
+            0.868,
+            1.2000499999999996
+          ],
+          "n": 1000
+        },
+        "tools_bought": {
+          "mean": 0.178,
+          "mean_ci95": [
+            0.148,
+            0.213
+          ],
+          "iqm": 0.0,
+          "iqm_ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 1000
+        },
+        "tool_uses": {
+          "mean": 0.22,
+          "mean_ci95": [
+            0.174975,
+            0.2710249999999999
+          ],
+          "iqm": 0.0,
+          "iqm_ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 1000
+        },
+        "pickups": {
+          "mean": 60.819,
+          "mean_ci95": [
+            59.279,
+            62.383075000000005
+          ],
+          "iqm": 63.196,
+          "iqm_ci95": [
+            61.3859,
+            64.97405
+          ],
+          "n": 1000
+        },
+        "deposits": {
+          "mean": 51.282,
+          "mean_ci95": [
+            49.811949999999996,
+            52.730225
+          ],
+          "iqm": 52.634,
+          "iqm_ci95": [
+            50.8973,
+            54.3422
+          ],
+          "n": 1000
+        },
+        "douses": {
+          "mean": 8.869,
+          "mean_ci95": [
+            8.396975,
+            9.348025
+          ],
+          "iqm": 7.312,
+          "iqm_ci95": [
+            6.828,
+            7.804
+          ],
+          "n": 1000
+        }
+      },
+      "win_rate": 0.688,
+      "draw_rate": 0.007,
+      "scenarios": {
+        "cases": {
+          "pickup_on_cart": {
+            "policy_rate": 1.0,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.95,
+            "n_seeds": 50,
+            "passed": true
+          },
+          "deposit_unlit": {
+            "policy_rate": 0.9,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": true
+          },
+          "douse_dim_rival": {
+            "policy_rate": 0.68,
+            "scripted_rate": 0.96,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": false
+          },
+          "scare_thief": {
+            "policy_rate": 0.72,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": false
+          },
+          "buy_tool": {
+            "policy_rate": 0.02,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": false
+          },
+          "safe_in_light": {
+            "policy_rate": 0.64,
+            "scripted_rate": 0.58,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": true
+          },
+          "feed_dying_lantern": {
+            "policy_rate": 0.84,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": true
+          },
+          "bell_shades_closing": {
+            "policy_rate": 0.34,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": false
+          },
+          "shade_between_cart": {
+            "policy_rate": 0.78,
+            "scripted_rate": 0.8,
+            "abs_threshold": 0.6,
+            "n_seeds": 50,
+            "passed": true
+          },
+          "hook_from_range": {
+            "policy_rate": 0.84,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": true
+          },
+          "roof_ladder_to_cart": {
+            "policy_rate": 0.16,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.7,
+            "n_seeds": 50,
+            "passed": false
+          }
+        },
+        "n_cases": 11,
+        "n_passed": 6,
+        "all_passed": false
+      },
+      "paired_vs_scripted": {
+        "tallow_score": {
+          "mean_diff": -0.958,
+          "mean_diff_ci95": [
+            -2.6502749999999997,
+            0.7391249999999993
+          ],
+          "iqm_diff": 0.656,
+          "iqm_diff_ci95": [
+            -1.0602500000000001,
+            2.38205
+          ],
+          "frac_better": 0.522,
+          "frac_worse": 0.464,
+          "ci_excludes_zero": false
+        },
+        "diff": {
+          "mean_diff": 0.178,
+          "mean_diff_ci95": [
+            -1.92605,
+            2.2682249999999984
+          ],
+          "iqm_diff": 1.508,
+          "iqm_diff_ci95": [
+            -0.724,
+            3.6400999999999994
+          ],
+          "frac_better": 0.523,
+          "frac_worse": 0.464,
+          "ci_excludes_zero": false
+        },
+        "win": {
+          "mean_diff": -0.041,
+          "mean_diff_ci95": [
+            -0.078,
+            -0.006
+          ],
+          "iqm_diff": 0.0,
+          "iqm_diff_ci95": [
+            0.0,
+            0.0
+          ],
+          "frac_better": 0.149,
+          "frac_worse": 0.19,
+          "ci_excludes_zero": true
+        },
+        "tallow_lit_at_dawn": {
+          "mean_diff": -0.527,
+          "mean_diff_ci95": [
+            -0.644,
+            -0.4149750000000001
+          ],
+          "iqm_diff": -0.462,
+          "iqm_diff_ci95": [
+            -0.612,
+            -0.318
+          ],
+          "frac_better": 0.305,
+          "frac_worse": 0.49,
+          "ci_excludes_zero": true
+        },
+        "embers_lost_to_shades": {
+          "mean_diff": -0.181,
+          "mean_diff_ci95": [
+            -0.36,
+            -0.009950000000000273
+          ],
+          "iqm_diff": -0.118,
+          "iqm_diff_ci95": [
+            -0.196,
+            -0.028
+          ],
+          "frac_better": 0.261,
+          "frac_worse": 0.32,
+          "ci_excludes_zero": true
+        }
+      },
+      "paired_vs_init": {
+        "tallow_score": {
+          "mean_diff": 27.862,
+          "mean_diff_ci95": [
+            26.259775,
+            29.5231
+          ],
+          "iqm_diff": 28.054,
+          "iqm_diff_ci95": [
+            26.38,
+            29.776249999999997
+          ],
+          "frac_better": 0.855,
+          "frac_worse": 0.127,
+          "ci_excludes_zero": true
+        },
+        "diff": {
+          "mean_diff": 31.831,
+          "mean_diff_ci95": [
+            29.82695,
+            33.939225
+          ],
+          "iqm_diff": 31.286,
+          "iqm_diff_ci95": [
+            29.33,
+            33.318099999999994
+          ],
+          "frac_better": 0.865,
+          "frac_worse": 0.129,
+          "ci_excludes_zero": true
+        },
+        "win": {
+          "mean_diff": 0.397,
+          "mean_diff_ci95": [
+            0.363,
+            0.432
+          ],
+          "iqm_diff": 0.36,
+          "iqm_diff_ci95": [
+            0.298,
+            0.4240499999999997
+          ],
+          "frac_better": 0.43,
+          "frac_worse": 0.033,
+          "ci_excludes_zero": true
+        },
+        "tallow_lit_at_dawn": {
+          "mean_diff": 0.708,
+          "mean_diff_ci95": [
+            0.613,
+            0.801
+          ],
+          "iqm_diff": 0.756,
+          "iqm_diff_ci95": [
+            0.648,
+            0.86
+          ],
+          "frac_better": 0.566,
+          "frac_worse": 0.203,
+          "ci_excludes_zero": true
+        },
+        "embers_lost_to_shades": {
+          "mean_diff": -0.305,
+          "mean_diff_ci95": [
+            -0.478,
+            -0.142
+          ],
+          "iqm_diff": -0.198,
+          "iqm_diff_ci95": [
+            -0.274,
+            -0.122
+          ],
+          "frac_better": 0.242,
+          "frac_worse": 0.349,
+          "ci_excludes_zero": true
+        }
+      }
+    }
+  ],
+  "aggregate": {
+    "n_runs": 5,
+    "metrics": {
+      "tallow_score": {
+        "iqm": 62.874,
+        "iqm_ci95_stratified": [
+          62.07901,
+          63.636430000000004
+        ],
+        "mean": 60.8832,
+        "mean_ci95_stratified": [
+          60.174095,
+          61.560815
+        ],
+        "per_run_iqm": [
+          61.722,
+          62.458,
+          61.128,
+          62.82,
+          66.62
+        ]
+      },
+      "keeper_score": {
+        "iqm": 44.4152,
+        "iqm_ci95_stratified": [
+          43.73998,
+          45.12167
+        ],
+        "mean": 46.7514,
+        "mean_ci95_stratified": [
+          46.238589999999995,
+          47.308015
+        ],
+        "per_run_iqm": [
+          43.876,
+          44.15,
+          44.376,
+          44.734,
+          44.942
+        ]
+      },
+      "diff": {
+        "iqm": 14.9584,
+        "iqm_ci95_stratified": [
+          13.96799,
+          15.91026
+        ],
+        "mean": 14.1318,
+        "mean_ci95_stratified": [
+          13.227345,
+          14.984
+        ],
+        "per_run_iqm": [
+          14.438,
+          14.056,
+          13.288,
+          14.938,
+          18.27
+        ]
+      },
+      "win": {
+        "iqm": 0.8368,
+        "iqm_ci95_stratified": [
+          0.81079,
+          0.8616
+        ],
+        "mean": 0.6684,
+        "mean_ci95_stratified": [
+          0.655395,
+          0.6808
+        ],
+        "per_run_iqm": [
+          0.84,
+          0.84,
+          0.778,
+          0.85,
+          0.876
+        ]
+      },
+      "draw": {
+        "iqm": 0.0,
+        "iqm_ci95_stratified": [
+          0.0,
+          0.0
+        ],
+        "mean": 0.01,
+        "mean_ci95_stratified": [
+          0.0072,
+          0.013
+        ],
+        "per_run_iqm": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "tallow_lit_at_dawn": {
+        "iqm": 1.6624,
+        "iqm_ci95_stratified": [
+          1.6208,
+          1.7072
+        ],
+        "mean": 1.75,
+        "mean_ci95_stratified": [
+          1.7172,
+          1.781205
+        ],
+        "per_run_iqm": [
+          1.65,
+          1.624,
+          1.64,
+          1.624,
+          1.794
+        ]
+      },
+      "keeper_lit_at_dawn": {
+        "iqm": 1.384,
+        "iqm_ci95_stratified": [
+          1.3396,
+          1.4124
+        ],
+        "mean": 1.5602,
+        "mean_ci95_stratified": [
+          1.5229949999999999,
+          1.598205
+        ],
+        "per_run_iqm": [
+          1.244,
+          1.346,
+          1.418,
+          1.466,
+          1.346
+        ]
+      },
+      "embers_lost_to_shades": {
+        "iqm": 0.0468,
+        "iqm_ci95_stratified": [
+          0.02159,
+          0.07080999999999994
+        ],
+        "mean": 0.8236,
+        "mean_ci95_stratified": [
+          0.770795,
+          0.8764
+        ],
+        "per_run_iqm": [
+          0.0,
+          0.0,
+          0.294,
+          0.0,
+          0.186
+        ]
+      },
+      "times_caught": {
+        "iqm": 1.1232,
+        "iqm_ci95_stratified": [
+          1.0576,
+          1.19081
+        ],
+        "mean": 4.938,
+        "mean_ci95_stratified": [
+          4.5224,
+          5.331
+        ],
+        "per_run_iqm": [
+          0.746,
+          0.86,
+          1.258,
+          0.992,
+          1.972
+        ]
+      },
+      "embers_stolen_from_tallow": {
+        "iqm": 0.0,
+        "iqm_ci95_stratified": [
+          0.0,
+          0.0036099999999999453
+        ],
+        "mean": 0.4278,
+        "mean_ci95_stratified": [
+          0.4008,
+          0.456
+        ],
+        "per_run_iqm": [
+          0.066,
+          0.0,
+          0.0,
+          0.0,
+          0.012
+        ]
+      },
+      "scares": {
+        "iqm": 1.7232,
+        "iqm_ci95_stratified": [
+          1.6048,
+          1.8456099999999998
+        ],
+        "mean": 4.6634,
+        "mean_ci95_stratified": [
+          4.427555,
+          4.91802
+        ],
+        "per_run_iqm": [
+          1.926,
+          1.678,
+          2.312,
+          0.952,
+          2.022
+        ]
+      },
+      "embers_recovered": {
+        "iqm": 0.8944,
+        "iqm_ci95_stratified": [
+          0.81959,
+          0.9672
+        ],
+        "mean": 1.6254,
+        "mean_ci95_stratified": [
+          1.5628,
+          1.685
+        ],
+        "per_run_iqm": [
+          1.022,
+          0.93,
+          1.022,
+          0.53,
+          1.034
+        ]
+      },
+      "tools_bought": {
+        "iqm": 0.0,
+        "iqm_ci95_stratified": [
+          0.0,
+          0.0
+        ],
+        "mean": 0.1788,
+        "mean_ci95_stratified": [
+          0.166,
+          0.1922
+        ],
+        "per_run_iqm": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "tool_uses": {
+        "iqm": 0.0,
+        "iqm_ci95_stratified": [
+          0.0,
+          0.0
+        ],
+        "mean": 0.2174,
+        "mean_ci95_stratified": [
+          0.1966,
+          0.2396
+        ],
+        "per_run_iqm": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "pickups": {
+        "iqm": 59.626,
+        "iqm_ci95_stratified": [
+          58.87159,
+          60.35362
+        ],
+        "mean": 58.0188,
+        "mean_ci95_stratified": [
+          57.354105,
+          58.652235
+        ],
+        "per_run_iqm": [
+          58.202,
+          58.998,
+          58.326,
+          59.788,
+          63.196
+        ]
+      },
+      "deposits": {
+        "iqm": 49.1336,
+        "iqm_ci95_stratified": [
+          48.3924,
+          49.81378
+        ],
+        "mean": 48.5388,
+        "mean_ci95_stratified": [
+          47.881994999999996,
+          49.132099999999994
+        ],
+        "per_run_iqm": [
+          47.87,
+          48.642,
+          47.23,
+          49.7,
+          52.634
+        ]
+      },
+      "douses": {
+        "iqm": 7.3272,
+        "iqm_ci95_stratified": [
+          7.109590000000001,
+          7.54205
+        ],
+        "mean": 8.8444,
+        "mean_ci95_stratified": [
+          8.642380000000001,
+          9.050005
+        ],
+        "per_run_iqm": [
+          7.676,
+          7.324,
+          7.384,
+          6.96,
+          7.312
+        ]
+      }
+    },
+    "win_rate": 0.6683999999999999,
+    "draw_rate": 0.009999999999999998,
+    "per_run_win_rate": [
+      0.67,
+      0.67,
+      0.639,
+      0.675,
+      0.688
+    ],
+    "paired_vs_scripted": {
+      "tallow_score": {
+        "mean_diff": -3.8738,
+        "mean_diff_ci95": [
+          -4.58222,
+          -3.1805600000000003
+        ],
+        "ci_method": "stratified bootstrap over nights within runs",
+        "ci_excludes_zero": true
+      },
+      "diff": {
+        "mean_diff": -2.2052,
+        "mean_diff_ci95": [
+          -3.1026149999999997,
+          -1.3654950000000006
+        ],
+        "ci_method": "stratified bootstrap over nights within runs",
+        "ci_excludes_zero": true
+      },
+      "win": {
+        "mean_diff": -0.0606,
+        "mean_diff_ci95": [
+          -0.07720500000000001,
+          -0.0452
+        ],
+        "ci_method": "stratified bootstrap over nights within runs",
+        "ci_excludes_zero": true
+      },
+      "tallow_lit_at_dawn": {
+        "mean_diff": -0.601,
+        "mean_diff_ci95": [
+          -0.6514,
+          -0.5523950000000001
+        ],
+        "ci_method": "stratified bootstrap over nights within runs",
+        "ci_excludes_zero": true
+      },
+      "embers_lost_to_shades": {
+        "mean_diff": -0.4034,
+        "mean_diff_ci95": [
+          -0.48260499999999995,
+          -0.32839000000000007
+        ],
+        "ci_method": "stratified bootstrap over nights within runs",
+        "ci_excludes_zero": true
+      }
+    },
+    "scenarios_all_passed_per_run": [
+      false,
+      false,
+      false,
+      false,
+      false
+    ],
+    "median_run_by_diff_iqm": "training/runs/tallow/ppo_seed1/best.json"
+  },
+  "init_runs": [
+    {
+      "path": "training/runs/tallow/bc_seed1/bc.json",
+      "training": {
+        "arch": "conv2-fc1-v1",
+        "format_version": 1,
+        "meta": {
+          "seed": 1,
+          "method": "behaviour cloning of the scripted lighter",
+          "bc_nights": 256,
+          "bc_epochs": 8,
+          "train_acc": 0.9384789737654321,
+          "val_acc": 0.9219184027777778,
+          "samples": 230400
+        }
+      },
+      "metrics": {
+        "tallow_score": {
+          "mean": 39.891,
+          "mean_ci95": [
+            38.560875,
+            41.1702
+          ],
+          "iqm": 40.214,
+          "iqm_ci95": [
+            38.63385,
+            41.744
+          ],
+          "n": 1000
+        },
+        "keeper_score": {
+          "mean": 50.622,
+          "mean_ci95": [
+            49.303875000000005,
+            51.942075
+          ],
+          "iqm": 48.448,
+          "iqm_ci95": [
+            46.8018,
+            50.126099999999994
+          ],
+          "n": 1000
+        },
+        "diff": {
+          "mean": -10.731,
+          "mean_ci95": [
+            -12.5053,
+            -9.043725000000002
+          ],
+          "iqm": -10.114,
+          "iqm_ci95": [
+            -12.062,
+            -8.1438
+          ],
+          "n": 1000
+        },
+        "win": {
+          "mean": 0.361,
+          "mean_ci95": [
+            0.331,
+            0.391
+          ],
+          "iqm": 0.222,
+          "iqm_ci95": [
+            0.162,
+            0.282
+          ],
+          "n": 1000
+        },
+        "draw": {
+          "mean": 0.005,
+          "mean_ci95": [
+            0.001,
+            0.01
+          ],
+          "iqm": 0.0,
+          "iqm_ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 1000
+        },
+        "tallow_lit_at_dawn": {
+          "mean": 1.295,
+          "mean_ci95": [
+            1.216,
+            1.371
+          ],
+          "iqm": 1.066,
+          "iqm_ci95": [
+            0.958,
+            1.174
+          ],
+          "n": 1000
+        },
+        "keeper_lit_at_dawn": {
+          "mean": 1.921,
+          "mean_ci95": [
+            1.820975,
+            2.027
+          ],
+          "iqm": 1.658,
+          "iqm_ci95": [
+            1.54595,
+            1.7680499999999997
+          ],
+          "n": 1000
+        },
+        "embers_lost_to_shades": {
+          "mean": 1.447,
+          "mean_ci95": [
+            1.29595,
+            1.606
+          ],
+          "iqm": 0.62,
+          "iqm_ci95": [
+            0.502,
+            0.7440499999999998
+          ],
+          "n": 1000
+        },
+        "times_caught": {
+          "mean": 20.561,
+          "mean_ci95": [
+            18.491825000000002,
+            22.6303
+          ],
+          "iqm": 7.882,
+          "iqm_ci95": [
+            6.75185,
+            9.04425
+          ],
+          "n": 1000
+        },
+        "embers_stolen_from_tallow": {
+          "mean": 0.498,
+          "mean_ci95": [
+            0.437975,
+            0.56
+          ],
+          "iqm": 0.054,
+          "iqm_ci95": [
+            0.0,
+            0.108
+          ],
+          "n": 1000
+        },
+        "scares": {
+          "mean": 1.565,
+          "mean_ci95": [
+            1.303975,
+            1.8790499999999997
+          ],
+          "iqm": 0.36,
+          "iqm_ci95": [
+            0.3,
+            0.434
+          ],
+          "n": 1000
+        },
+        "embers_recovered": {
+          "mean": 0.653,
+          "mean_ci95": [
+            0.577,
+            0.737
+          ],
+          "iqm": 0.054,
+          "iqm_ci95": [
+            0.002,
+            0.112
+          ],
+          "n": 1000
+        },
+        "tools_bought": {
+          "mean": 0.214,
+          "mean_ci95": [
+            0.185,
+            0.245
+          ],
+          "iqm": 0.0,
+          "iqm_ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 1000
+        },
+        "tool_uses": {
+          "mean": 0.255,
+          "mean_ci95": [
+            0.206,
+            0.312
+          ],
+          "iqm": 0.0,
+          "iqm_ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 1000
+        },
+        "pickups": {
+          "mean": 39.64,
+          "mean_ci95": [
+            38.425825,
+            40.857025
+          ],
+          "iqm": 40.076,
+          "iqm_ci95": [
+            38.62175,
+            41.50605
+          ],
+          "n": 1000
+        },
+        "deposits": {
+          "mean": 28.353,
+          "mean_ci95": [
+            27.361949999999997,
+            29.334249999999997
+          ],
+          "iqm": 27.916,
+          "iqm_ci95": [
+            26.73385,
+            29.10605
+          ],
+          "n": 1000
+        },
+        "douses": {
+          "mean": 8.948,
+          "mean_ci95": [
+            8.4399,
+            9.448
+          ],
+          "iqm": 7.25,
+          "iqm_ci95": [
+            6.75,
+            7.792
+          ],
+          "n": 1000
+        }
+      },
+      "win_rate": 0.361,
+      "draw_rate": 0.005,
+      "scenarios": {
+        "cases": {
+          "pickup_on_cart": {
+            "policy_rate": 1.0,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.95,
+            "n_seeds": 50,
+            "passed": true
+          },
+          "deposit_unlit": {
+            "policy_rate": 0.86,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": true
+          },
+          "douse_dim_rival": {
+            "policy_rate": 0.72,
+            "scripted_rate": 0.96,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": false
+          },
+          "scare_thief": {
+            "policy_rate": 0.42,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": false
+          },
+          "buy_tool": {
+            "policy_rate": 0.08,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": false
+          },
+          "safe_in_light": {
+            "policy_rate": 0.7,
+            "scripted_rate": 0.58,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": true
+          },
+          "feed_dying_lantern": {
+            "policy_rate": 0.94,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": true
+          },
+          "bell_shades_closing": {
+            "policy_rate": 0.04,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": false
+          },
+          "shade_between_cart": {
+            "policy_rate": 0.72,
+            "scripted_rate": 0.8,
+            "abs_threshold": 0.6,
+            "n_seeds": 50,
+            "passed": true
+          },
+          "hook_from_range": {
+            "policy_rate": 0.28,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": false
+          },
+          "roof_ladder_to_cart": {
+            "policy_rate": 0.26,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.7,
+            "n_seeds": 50,
+            "passed": false
+          }
+        },
+        "n_cases": 11,
+        "n_passed": 5,
+        "all_passed": false
+      },
+      "paired_vs_scripted": {
+        "tallow_score": {
+          "mean_diff": -24.866,
+          "mean_diff_ci95": [
+            -26.298099999999998,
+            -23.529950000000003
+          ],
+          "iqm_diff": -23.744,
+          "iqm_diff_ci95": [
+            -25.26405,
+            -22.2818
+          ],
+          "frac_better": 0.107,
+          "frac_worse": 0.886,
+          "ci_excludes_zero": true
+        },
+        "diff": {
+          "mean_diff": -27.068,
+          "mean_diff_ci95": [
+            -28.920225000000002,
+            -25.359450000000002
+          ],
+          "iqm_diff": -25.446,
+          "iqm_diff_ci95": [
+            -27.3147,
+            -23.6738
+          ],
+          "frac_better": 0.156,
+          "frac_worse": 0.836,
+          "ci_excludes_zero": true
+        },
+        "win": {
+          "mean_diff": -0.368,
+          "mean_diff_ci95": [
+            -0.404,
+            -0.333
+          ],
+          "iqm_diff": -0.33,
+          "iqm_diff_ci95": [
+            -0.392,
+            -0.272
+          ],
+          "frac_better": 0.047,
+          "frac_worse": 0.415,
+          "ci_excludes_zero": true
+        },
+        "tallow_lit_at_dawn": {
+          "mean_diff": -1.056,
+          "mean_diff_ci95": [
+            -1.1700249999999999,
+            -0.935
+          ],
+          "iqm_diff": -0.968,
+          "iqm_diff_ci95": [
+            -1.082,
+            -0.8539500000000002
+          ],
+          "frac_better": 0.183,
+          "frac_worse": 0.596,
+          "ci_excludes_zero": true
+        },
+        "embers_lost_to_shades": {
+          "mean_diff": 0.22,
+          "mean_diff_ci95": [
+            0.026,
+            0.4240249999999999
+          ],
+          "iqm_diff": 0.11,
+          "iqm_diff_ci95": [
+            0.014,
+            0.21804999999999972
+          ],
+          "frac_better": 0.349,
+          "frac_worse": 0.294,
+          "ci_excludes_zero": true
+        }
+      }
+    },
+    {
+      "path": "training/runs/tallow/bc_seed2/bc.json",
+      "training": {
+        "arch": "conv2-fc1-v1",
+        "format_version": 1,
+        "meta": {
+          "seed": 2,
+          "method": "behaviour cloning of the scripted lighter",
+          "bc_nights": 256,
+          "bc_epochs": 8,
+          "train_acc": 0.9317274305555555,
+          "val_acc": 0.9095486111111111,
+          "samples": 230400
+        }
+      },
+      "metrics": {
+        "tallow_score": {
+          "mean": 38.31,
+          "mean_ci95": [
+            36.961450000000006,
+            39.5804
+          ],
+          "iqm": 38.602,
+          "iqm_ci95": [
+            37.00595,
+            40.15005
+          ],
+          "n": 1000
+        },
+        "keeper_score": {
+          "mean": 51.009,
+          "mean_ci95": [
+            49.759949999999996,
+            52.279075000000006
+          ],
+          "iqm": 48.964,
+          "iqm_ci95": [
+            47.43985,
+            50.598299999999995
+          ],
+          "n": 1000
+        },
+        "diff": {
+          "mean": -12.699,
+          "mean_ci95": [
+            -14.39555,
+            -11.007625
+          ],
+          "iqm": -12.976,
+          "iqm_ci95": [
+            -14.672,
+            -11.113900000000001
+          ],
+          "n": 1000
+        },
+        "win": {
+          "mean": 0.317,
+          "mean_ci95": [
+            0.289,
+            0.346
+          ],
+          "iqm": 0.134,
+          "iqm_ci95": [
+            0.078,
+            0.192
+          ],
+          "n": 1000
+        },
+        "draw": {
+          "mean": 0.011,
+          "mean_ci95": [
+            0.005,
+            0.017
+          ],
+          "iqm": 0.0,
+          "iqm_ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 1000
+        },
+        "tallow_lit_at_dawn": {
+          "mean": 1.225,
+          "mean_ci95": [
+            1.143,
+            1.312
+          ],
+          "iqm": 0.904,
+          "iqm_ci95": [
+            0.79,
+            1.018
+          ],
+          "n": 1000
+        },
+        "keeper_lit_at_dawn": {
+          "mean": 2.013,
+          "mean_ci95": [
+            1.913,
+            2.120025
+          ],
+          "iqm": 1.786,
+          "iqm_ci95": [
+            1.682,
+            1.892
+          ],
+          "n": 1000
+        },
+        "embers_lost_to_shades": {
+          "mean": 1.611,
+          "mean_ci95": [
+            1.45295,
+            1.770025
+          ],
+          "iqm": 0.714,
+          "iqm_ci95": [
+            0.59995,
+            0.876
+          ],
+          "n": 1000
+        },
+        "times_caught": {
+          "mean": 24.923,
+          "mean_ci95": [
+            22.754974999999998,
+            27.055049999999998
+          ],
+          "iqm": 11.1,
+          "iqm_ci95": [
+            9.60195,
+            12.840399999999997
+          ],
+          "n": 1000
+        },
+        "embers_stolen_from_tallow": {
+          "mean": 0.405,
+          "mean_ci95": [
+            0.342,
+            0.476
+          ],
+          "iqm": 0.0,
+          "iqm_ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 1000
+        },
+        "scares": {
+          "mean": 2.843,
+          "mean_ci95": [
+            2.498,
+            3.219025
+          ],
+          "iqm": 0.766,
+          "iqm_ci95": [
+            0.638,
+            0.924
+          ],
+          "n": 1000
+        },
+        "embers_recovered": {
+          "mean": 1.099,
+          "mean_ci95": [
+            0.987,
+            1.214
+          ],
+          "iqm": 0.342,
+          "iqm_ci95": [
+            0.226,
+            0.454
+          ],
+          "n": 1000
+        },
+        "tools_bought": {
+          "mean": 0.244,
+          "mean_ci95": [
+            0.211,
+            0.279
+          ],
+          "iqm": 0.0,
+          "iqm_ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 1000
+        },
+        "tool_uses": {
+          "mean": 0.28,
+          "mean_ci95": [
+            0.227,
+            0.336
+          ],
+          "iqm": 0.0,
+          "iqm_ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 1000
+        },
+        "pickups": {
+          "mean": 37.749,
+          "mean_ci95": [
+            36.5239,
+            38.875275
+          ],
+          "iqm": 38.088,
+          "iqm_ci95": [
+            36.65375,
+            39.438
+          ],
+          "n": 1000
+        },
+        "deposits": {
+          "mean": 27.079,
+          "mean_ci95": [
+            26.061975,
+            28.059025000000002
+          ],
+          "iqm": 26.762,
+          "iqm_ci95": [
+            25.5078,
+            27.9182
+          ],
+          "n": 1000
+        },
+        "douses": {
+          "mean": 8.781,
+          "mean_ci95": [
+            8.2919,
+            9.287225
+          ],
+          "iqm": 7.038,
+          "iqm_ci95": [
+            6.55,
+            7.548
+          ],
+          "n": 1000
+        }
+      },
+      "win_rate": 0.317,
+      "draw_rate": 0.011,
+      "scenarios": {
+        "cases": {
+          "pickup_on_cart": {
+            "policy_rate": 1.0,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.95,
+            "n_seeds": 50,
+            "passed": true
+          },
+          "deposit_unlit": {
+            "policy_rate": 0.9,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": true
+          },
+          "douse_dim_rival": {
+            "policy_rate": 0.72,
+            "scripted_rate": 0.96,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": false
+          },
+          "scare_thief": {
+            "policy_rate": 0.74,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": false
+          },
+          "buy_tool": {
+            "policy_rate": 0.16,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": false
+          },
+          "safe_in_light": {
+            "policy_rate": 0.62,
+            "scripted_rate": 0.58,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": true
+          },
+          "feed_dying_lantern": {
+            "policy_rate": 0.84,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": true
+          },
+          "bell_shades_closing": {
+            "policy_rate": 0.04,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": false
+          },
+          "shade_between_cart": {
+            "policy_rate": 0.66,
+            "scripted_rate": 0.8,
+            "abs_threshold": 0.6,
+            "n_seeds": 50,
+            "passed": true
+          },
+          "hook_from_range": {
+            "policy_rate": 0.28,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": false
+          },
+          "roof_ladder_to_cart": {
+            "policy_rate": 0.3,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.7,
+            "n_seeds": 50,
+            "passed": false
+          }
+        },
+        "n_cases": 11,
+        "n_passed": 5,
+        "all_passed": false
+      },
+      "paired_vs_scripted": {
+        "tallow_score": {
+          "mean_diff": -26.447,
+          "mean_diff_ci95": [
+            -27.818250000000003,
+            -25.119
+          ],
+          "iqm_diff": -25.574,
+          "iqm_diff_ci95": [
+            -27.078599999999998,
+            -24.1479
+          ],
+          "frac_better": 0.098,
+          "frac_worse": 0.896,
+          "ci_excludes_zero": true
+        },
+        "diff": {
+          "mean_diff": -29.036,
+          "mean_diff_ci95": [
+            -30.764125,
+            -27.331675000000004
+          ],
+          "iqm_diff": -28.122,
+          "iqm_diff_ci95": [
+            -30.0501,
+            -26.29
+          ],
+          "frac_better": 0.124,
+          "frac_worse": 0.865,
+          "ci_excludes_zero": true
+        },
+        "win": {
+          "mean_diff": -0.412,
+          "mean_diff_ci95": [
+            -0.446,
+            -0.378
+          ],
+          "iqm_diff": -0.386,
+          "iqm_diff_ci95": [
+            -0.44605,
+            -0.328
+          ],
+          "frac_better": 0.031,
+          "frac_worse": 0.443,
+          "ci_excludes_zero": true
+        },
+        "tallow_lit_at_dawn": {
+          "mean_diff": -1.126,
+          "mean_diff_ci95": [
+            -1.242,
+            -1.005
+          ],
+          "iqm_diff": -1.066,
+          "iqm_diff_ci95": [
+            -1.182,
+            -0.9539500000000002
+          ],
+          "frac_better": 0.182,
+          "frac_worse": 0.621,
+          "ci_excludes_zero": true
+        },
+        "embers_lost_to_shades": {
+          "mean_diff": 0.384,
+          "mean_diff_ci95": [
+            0.191,
+            0.587
+          ],
+          "iqm_diff": 0.17,
+          "iqm_diff_ci95": [
+            0.052,
+            0.3200499999999997
+          ],
+          "frac_better": 0.365,
+          "frac_worse": 0.288,
+          "ci_excludes_zero": true
+        }
+      }
+    },
+    {
+      "path": "training/runs/tallow/bc_seed3/bc.json",
+      "training": {
+        "arch": "conv2-fc1-v1",
+        "format_version": 1,
+        "meta": {
+          "seed": 3,
+          "method": "behaviour cloning of the scripted lighter",
+          "bc_nights": 256,
+          "bc_epochs": 8,
+          "train_acc": 0.9325665509259259,
+          "val_acc": 0.9094184027777777,
+          "samples": 230400
+        }
+      },
+      "metrics": {
+        "tallow_score": {
+          "mean": 36.841,
+          "mean_ci95": [
+            35.605925,
+            38.017125
+          ],
+          "iqm": 37.016,
+          "iqm_ci95": [
+            35.483850000000004,
+            38.4324
+          ],
+          "n": 1000
+        },
+        "keeper_score": {
+          "mean": 50.882,
+          "mean_ci95": [
+            49.53095,
+            52.202175
+          ],
+          "iqm": 48.232,
+          "iqm_ci95": [
+            46.62165,
+            49.94805
+          ],
+          "n": 1000
+        },
+        "diff": {
+          "mean": -14.041,
+          "mean_ci95": [
+            -15.7203,
+            -12.369875
+          ],
+          "iqm": -12.838,
+          "iqm_ci95": [
+            -14.65035,
+            -11.00575
+          ],
+          "n": 1000
+        },
+        "win": {
+          "mean": 0.306,
+          "mean_ci95": [
+            0.277,
+            0.336
+          ],
+          "iqm": 0.112,
+          "iqm_ci95": [
+            0.054,
+            0.172
+          ],
+          "n": 1000
+        },
+        "draw": {
+          "mean": 0.015,
+          "mean_ci95": [
+            0.008,
+            0.023
+          ],
+          "iqm": 0.0,
+          "iqm_ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 1000
+        },
+        "tallow_lit_at_dawn": {
+          "mean": 1.249,
+          "mean_ci95": [
+            1.171,
+            1.328025
+          ],
+          "iqm": 0.98,
+          "iqm_ci95": [
+            0.876,
+            1.086
+          ],
+          "n": 1000
+        },
+        "keeper_lit_at_dawn": {
+          "mean": 2.007,
+          "mean_ci95": [
+            1.903975,
+            2.109025
+          ],
+          "iqm": 1.754,
+          "iqm_ci95": [
+            1.6459499999999998,
+            1.862
+          ],
+          "n": 1000
+        },
+        "embers_lost_to_shades": {
+          "mean": 1.635,
+          "mean_ci95": [
+            1.479,
+            1.7870249999999999
+          ],
+          "iqm": 0.822,
+          "iqm_ci95": [
+            0.664,
+            0.982
+          ],
+          "n": 1000
+        },
+        "times_caught": {
+          "mean": 23.268,
+          "mean_ci95": [
+            21.22835,
+            25.549424999999996
+          ],
+          "iqm": 9.476,
+          "iqm_ci95": [
+            8.0039,
+            11.16805
+          ],
+          "n": 1000
+        },
+        "embers_stolen_from_tallow": {
+          "mean": 0.339,
+          "mean_ci95": [
+            0.288975,
+            0.3920249999999999
+          ],
+          "iqm": 0.0,
+          "iqm_ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 1000
+        },
+        "scares": {
+          "mean": 2.345,
+          "mean_ci95": [
+            2.031925,
+            2.675149999999999
+          ],
+          "iqm": 0.688,
+          "iqm_ci95": [
+            0.582,
+            0.81
+          ],
+          "n": 1000
+        },
+        "embers_recovered": {
+          "mean": 1.008,
+          "mean_ci95": [
+            0.911975,
+            1.113
+          ],
+          "iqm": 0.306,
+          "iqm_ci95": [
+            0.198,
+            0.418
+          ],
+          "n": 1000
+        },
+        "tools_bought": {
+          "mean": 0.213,
+          "mean_ci95": [
+            0.182975,
+            0.245
+          ],
+          "iqm": 0.0,
+          "iqm_ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 1000
+        },
+        "tool_uses": {
+          "mean": 0.24,
+          "mean_ci95": [
+            0.191,
+            0.293
+          ],
+          "iqm": 0.0,
+          "iqm_ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 1000
+        },
+        "pickups": {
+          "mean": 36.389,
+          "mean_ci95": [
+            35.256875,
+            37.510324999999995
+          ],
+          "iqm": 36.66,
+          "iqm_ci95": [
+            35.223949999999995,
+            37.98605
+          ],
+          "n": 1000
+        },
+        "deposits": {
+          "mean": 25.674,
+          "mean_ci95": [
+            24.743,
+            26.524125
+          ],
+          "iqm": 25.004,
+          "iqm_ci95": [
+            23.90395,
+            26.022049999999997
+          ],
+          "n": 1000
+        },
+        "douses": {
+          "mean": 8.669,
+          "mean_ci95": [
+            8.149,
+            9.1761
+          ],
+          "iqm": 6.956,
+          "iqm_ci95": [
+            6.492,
+            7.4460999999999995
+          ],
+          "n": 1000
+        }
+      },
+      "win_rate": 0.306,
+      "draw_rate": 0.015,
+      "scenarios": {
+        "cases": {
+          "pickup_on_cart": {
+            "policy_rate": 1.0,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.95,
+            "n_seeds": 50,
+            "passed": true
+          },
+          "deposit_unlit": {
+            "policy_rate": 0.86,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": true
+          },
+          "douse_dim_rival": {
+            "policy_rate": 0.68,
+            "scripted_rate": 0.96,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": false
+          },
+          "scare_thief": {
+            "policy_rate": 0.66,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": false
+          },
+          "buy_tool": {
+            "policy_rate": 0.08,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": false
+          },
+          "safe_in_light": {
+            "policy_rate": 0.64,
+            "scripted_rate": 0.58,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": true
+          },
+          "feed_dying_lantern": {
+            "policy_rate": 0.86,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": true
+          },
+          "bell_shades_closing": {
+            "policy_rate": 0.06,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": false
+          },
+          "shade_between_cart": {
+            "policy_rate": 0.64,
+            "scripted_rate": 0.8,
+            "abs_threshold": 0.6,
+            "n_seeds": 50,
+            "passed": true
+          },
+          "hook_from_range": {
+            "policy_rate": 0.28,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": false
+          },
+          "roof_ladder_to_cart": {
+            "policy_rate": 0.2,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.7,
+            "n_seeds": 50,
+            "passed": false
+          }
+        },
+        "n_cases": 11,
+        "n_passed": 5,
+        "all_passed": false
+      },
+      "paired_vs_scripted": {
+        "tallow_score": {
+          "mean_diff": -27.916,
+          "mean_diff_ci95": [
+            -29.207,
+            -26.666750000000004
+          ],
+          "iqm_diff": -26.908,
+          "iqm_diff_ci95": [
+            -28.376050000000003,
+            -25.524
+          ],
+          "frac_better": 0.08,
+          "frac_worse": 0.91,
+          "ci_excludes_zero": true
+        },
+        "diff": {
+          "mean_diff": -30.378,
+          "mean_diff_ci95": [
+            -32.08825,
+            -28.760925
+          ],
+          "iqm_diff": -29.4,
+          "iqm_diff_ci95": [
+            -31.2481,
+            -27.6219
+          ],
+          "frac_better": 0.12,
+          "frac_worse": 0.869,
+          "ci_excludes_zero": true
+        },
+        "win": {
+          "mean_diff": -0.423,
+          "mean_diff_ci95": [
+            -0.459,
+            -0.388
+          ],
+          "iqm_diff": -0.41,
+          "iqm_diff_ci95": [
+            -0.47404999999999997,
+            -0.352
+          ],
+          "frac_better": 0.032,
+          "frac_worse": 0.455,
+          "ci_excludes_zero": true
+        },
+        "tallow_lit_at_dawn": {
+          "mean_diff": -1.102,
+          "mean_diff_ci95": [
+            -1.219025,
+            -0.985
+          ],
+          "iqm_diff": -1.058,
+          "iqm_diff_ci95": [
+            -1.176,
+            -0.948
+          ],
+          "frac_better": 0.191,
+          "frac_worse": 0.632,
+          "ci_excludes_zero": true
+        },
+        "embers_lost_to_shades": {
+          "mean_diff": 0.408,
+          "mean_diff_ci95": [
+            0.212975,
+            0.6100499999999998
+          ],
+          "iqm_diff": 0.266,
+          "iqm_diff_ci95": [
+            0.132,
+            0.406
+          ],
+          "frac_better": 0.391,
+          "frac_worse": 0.278,
+          "ci_excludes_zero": true
+        }
+      }
+    },
+    {
+      "path": "training/runs/tallow/bc_seed4/bc.json",
+      "training": {
+        "arch": "conv2-fc1-v1",
+        "format_version": 1,
+        "meta": {
+          "seed": 4,
+          "method": "behaviour cloning of the scripted lighter",
+          "bc_nights": 256,
+          "bc_epochs": 8,
+          "train_acc": 0.9311101466049383,
+          "val_acc": 0.9114149305555556,
+          "samples": 230400
+        }
+      },
+      "metrics": {
+        "tallow_score": {
+          "mean": 35.893,
+          "mean_ci95": [
+            34.696,
+            37.063050000000004
+          ],
+          "iqm": 36.078,
+          "iqm_ci95": [
+            34.5599,
+            37.528099999999995
+          ],
+          "n": 1000
+        },
+        "keeper_score": {
+          "mean": 50.755,
+          "mean_ci95": [
+            49.40989999999999,
+            52.125125
+          ],
+          "iqm": 48.292,
+          "iqm_ci95": [
+            46.53995,
+            50.02425
+          ],
+          "n": 1000
+        },
+        "diff": {
+          "mean": -14.862,
+          "mean_ci95": [
+            -16.5791,
+            -13.17295
+          ],
+          "iqm": -14.526,
+          "iqm_ci95": [
+            -16.4041,
+            -12.62195
+          ],
+          "n": 1000
+        },
+        "win": {
+          "mean": 0.296,
+          "mean_ci95": [
+            0.267,
+            0.324
+          ],
+          "iqm": 0.092,
+          "iqm_ci95": [
+            0.034,
+            0.148
+          ],
+          "n": 1000
+        },
+        "draw": {
+          "mean": 0.013,
+          "mean_ci95": [
+            0.006975000000000001,
+            0.020024999999999862
+          ],
+          "iqm": 0.0,
+          "iqm_ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 1000
+        },
+        "tallow_lit_at_dawn": {
+          "mean": 1.21,
+          "mean_ci95": [
+            1.128,
+            1.286
+          ],
+          "iqm": 0.952,
+          "iqm_ci95": [
+            0.84,
+            1.0540499999999997
+          ],
+          "n": 1000
+        },
+        "keeper_lit_at_dawn": {
+          "mean": 1.946,
+          "mean_ci95": [
+            1.844975,
+            2.05
+          ],
+          "iqm": 1.734,
+          "iqm_ci95": [
+            1.622,
+            1.8480499999999997
+          ],
+          "n": 1000
+        },
+        "embers_lost_to_shades": {
+          "mean": 1.225,
+          "mean_ci95": [
+            1.113,
+            1.3470499999999996
+          ],
+          "iqm": 0.478,
+          "iqm_ci95": [
+            0.364,
+            0.6
+          ],
+          "n": 1000
+        },
+        "times_caught": {
+          "mean": 20.152,
+          "mean_ci95": [
+            18.21795,
+            22.207949999999997
+          ],
+          "iqm": 6.466,
+          "iqm_ci95": [
+            5.2999,
+            7.814499999999997
+          ],
+          "n": 1000
+        },
+        "embers_stolen_from_tallow": {
+          "mean": 0.47,
+          "mean_ci95": [
+            0.414,
+            0.529
+          ],
+          "iqm": 0.056,
+          "iqm_ci95": [
+            0.0,
+            0.112
+          ],
+          "n": 1000
+        },
+        "scares": {
+          "mean": 2.332,
+          "mean_ci95": [
+            2.029,
+            2.651
+          ],
+          "iqm": 0.804,
+          "iqm_ci95": [
+            0.696,
+            0.924
+          ],
+          "n": 1000
+        },
+        "embers_recovered": {
+          "mean": 0.953,
+          "mean_ci95": [
+            0.859,
+            1.05
+          ],
+          "iqm": 0.318,
+          "iqm_ci95": [
+            0.214,
+            0.426
+          ],
+          "n": 1000
+        },
+        "tools_bought": {
+          "mean": 0.237,
+          "mean_ci95": [
+            0.207,
+            0.269
+          ],
+          "iqm": 0.0,
+          "iqm_ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 1000
+        },
+        "tool_uses": {
+          "mean": 0.175,
+          "mean_ci95": [
+            0.136,
+            0.218
+          ],
+          "iqm": 0.0,
+          "iqm_ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 1000
+        },
+        "pickups": {
+          "mean": 35.396,
+          "mean_ci95": [
+            34.277699999999996,
+            36.492
+          ],
+          "iqm": 35.792,
+          "iqm_ci95": [
+            34.4559,
+            37.1062
+          ],
+          "n": 1000
+        },
+        "deposits": {
+          "mean": 24.548,
+          "mean_ci95": [
+            23.65695,
+            25.466175
+          ],
+          "iqm": 24.106,
+          "iqm_ci95": [
+            22.931849999999997,
+            25.2185
+          ],
+          "n": 1000
+        },
+        "douses": {
+          "mean": 8.925,
+          "mean_ci95": [
+            8.424975,
+            9.432
+          ],
+          "iqm": 7.234,
+          "iqm_ci95": [
+            6.754,
+            7.7461
+          ],
+          "n": 1000
+        }
+      },
+      "win_rate": 0.296,
+      "draw_rate": 0.013,
+      "scenarios": {
+        "cases": {
+          "pickup_on_cart": {
+            "policy_rate": 1.0,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.95,
+            "n_seeds": 50,
+            "passed": true
+          },
+          "deposit_unlit": {
+            "policy_rate": 0.84,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": true
+          },
+          "douse_dim_rival": {
+            "policy_rate": 0.74,
+            "scripted_rate": 0.96,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": false
+          },
+          "scare_thief": {
+            "policy_rate": 0.54,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": false
+          },
+          "buy_tool": {
+            "policy_rate": 0.18,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": false
+          },
+          "safe_in_light": {
+            "policy_rate": 0.82,
+            "scripted_rate": 0.58,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": true
+          },
+          "feed_dying_lantern": {
+            "policy_rate": 0.88,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": true
+          },
+          "bell_shades_closing": {
+            "policy_rate": 0.02,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": false
+          },
+          "shade_between_cart": {
+            "policy_rate": 0.66,
+            "scripted_rate": 0.8,
+            "abs_threshold": 0.6,
+            "n_seeds": 50,
+            "passed": true
+          },
+          "hook_from_range": {
+            "policy_rate": 0.3,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": false
+          },
+          "roof_ladder_to_cart": {
+            "policy_rate": 0.16,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.7,
+            "n_seeds": 50,
+            "passed": false
+          }
+        },
+        "n_cases": 11,
+        "n_passed": 5,
+        "all_passed": false
+      },
+      "paired_vs_scripted": {
+        "tallow_score": {
+          "mean_diff": -28.864,
+          "mean_diff_ci95": [
+            -30.245025000000002,
+            -27.641875
+          ],
+          "iqm_diff": -27.572,
+          "iqm_diff_ci95": [
+            -29.074150000000003,
+            -26.234
+          ],
+          "frac_better": 0.076,
+          "frac_worse": 0.917,
+          "ci_excludes_zero": true
+        },
+        "diff": {
+          "mean_diff": -31.199,
+          "mean_diff_ci95": [
+            -32.92055,
+            -29.599700000000002
+          ],
+          "iqm_diff": -29.866,
+          "iqm_diff_ci95": [
+            -31.782,
+            -28.1018
+          ],
+          "frac_better": 0.111,
+          "frac_worse": 0.883,
+          "ci_excludes_zero": true
+        },
+        "win": {
+          "mean_diff": -0.433,
+          "mean_diff_ci95": [
+            -0.467,
+            -0.39997500000000014
+          ],
+          "iqm_diff": -0.43,
+          "iqm_diff_ci95": [
+            -0.494,
+            -0.37
+          ],
+          "frac_better": 0.032,
+          "frac_worse": 0.465,
+          "ci_excludes_zero": true
+        },
+        "tallow_lit_at_dawn": {
+          "mean_diff": -1.141,
+          "mean_diff_ci95": [
+            -1.252025,
+            -1.031975
+          ],
+          "iqm_diff": -1.056,
+          "iqm_diff_ci95": [
+            -1.166,
+            -0.948
+          ],
+          "frac_better": 0.166,
+          "frac_worse": 0.627,
+          "ci_excludes_zero": true
+        },
+        "embers_lost_to_shades": {
+          "mean_diff": -0.002,
+          "mean_diff_ci95": [
+            -0.181025,
+            0.16704999999999973
+          ],
+          "iqm_diff": 0.034,
+          "iqm_diff_ci95": [
+            -0.064,
+            0.132
+          ],
+          "frac_better": 0.315,
+          "frac_worse": 0.298,
+          "ci_excludes_zero": false
+        }
+      }
+    },
+    {
+      "path": "training/runs/tallow/bc_seed5/bc.json",
+      "training": {
+        "arch": "conv2-fc1-v1",
+        "format_version": 1,
+        "meta": {
+          "seed": 5,
+          "method": "behaviour cloning of the scripted lighter",
+          "bc_nights": 256,
+          "bc_epochs": 8,
+          "train_acc": 0.9338107638888888,
+          "val_acc": 0.914453125,
+          "samples": 230400
+        }
+      },
+      "metrics": {
+        "tallow_score": {
+          "mean": 35.937,
+          "mean_ci95": [
+            34.680875,
+            37.195075
+          ],
+          "iqm": 36.282,
+          "iqm_ci95": [
+            34.79195,
+            37.71815
+          ],
+          "n": 1000
+        },
+        "keeper_score": {
+          "mean": 51.253,
+          "mean_ci95": [
+            49.9109,
+            52.571075
+          ],
+          "iqm": 48.656,
+          "iqm_ci95": [
+            46.981899999999996,
+            50.3261
+          ],
+          "n": 1000
+        },
+        "diff": {
+          "mean": -15.316,
+          "mean_ci95": [
+            -17.0033,
+            -13.639975000000002
+          ],
+          "iqm": -14.75,
+          "iqm_ci95": [
+            -16.5564,
+            -12.949500000000002
+          ],
+          "n": 1000
+        },
+        "win": {
+          "mean": 0.291,
+          "mean_ci95": [
+            0.263,
+            0.3190249999999999
+          ],
+          "iqm": 0.082,
+          "iqm_ci95": [
+            0.026,
+            0.13804999999999973
+          ],
+          "n": 1000
+        },
+        "draw": {
+          "mean": 0.016,
+          "mean_ci95": [
+            0.009,
+            0.024
+          ],
+          "iqm": 0.0,
+          "iqm_ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 1000
+        },
+        "tallow_lit_at_dawn": {
+          "mean": 1.116,
+          "mean_ci95": [
+            1.037,
+            1.196025
+          ],
+          "iqm": 0.822,
+          "iqm_ci95": [
+            0.714,
+            0.9300499999999998
+          ],
+          "n": 1000
+        },
+        "keeper_lit_at_dawn": {
+          "mean": 2.007,
+          "mean_ci95": [
+            1.90295,
+            2.114025
+          ],
+          "iqm": 1.788,
+          "iqm_ci95": [
+            1.6799499999999998,
+            1.896
+          ],
+          "n": 1000
+        },
+        "embers_lost_to_shades": {
+          "mean": 1.351,
+          "mean_ci95": [
+            1.22,
+            1.481025
+          ],
+          "iqm": 0.566,
+          "iqm_ci95": [
+            0.45395,
+            0.6840499999999998
+          ],
+          "n": 1000
+        },
+        "times_caught": {
+          "mean": 24.106,
+          "mean_ci95": [
+            21.673325,
+            26.279
+          ],
+          "iqm": 9.53,
+          "iqm_ci95": [
+            8.066,
+            11.120199999999999
+          ],
+          "n": 1000
+        },
+        "embers_stolen_from_tallow": {
+          "mean": 0.419,
+          "mean_ci95": [
+            0.363,
+            0.473
+          ],
+          "iqm": 0.0,
+          "iqm_ci95": [
+            0.0,
+            0.048
+          ],
+          "n": 1000
+        },
+        "scares": {
+          "mean": 2.692,
+          "mean_ci95": [
+            2.345,
+            3.0600999999999994
+          ],
+          "iqm": 0.878,
+          "iqm_ci95": [
+            0.74195,
+            1.032
+          ],
+          "n": 1000
+        },
+        "embers_recovered": {
+          "mean": 1.033,
+          "mean_ci95": [
+            0.929,
+            1.14
+          ],
+          "iqm": 0.338,
+          "iqm_ci95": [
+            0.222,
+            0.45
+          ],
+          "n": 1000
+        },
+        "tools_bought": {
+          "mean": 0.407,
+          "mean_ci95": [
+            0.365,
+            0.452
+          ],
+          "iqm": 0.116,
+          "iqm_ci95": [
+            0.05995,
+            0.176
+          ],
+          "n": 1000
+        },
+        "tool_uses": {
+          "mean": 0.531,
+          "mean_ci95": [
+            0.457975,
+            0.611
+          ],
+          "iqm": 0.006,
+          "iqm_ci95": [
+            0.0,
+            0.06204999999999972
+          ],
+          "n": 1000
+        },
+        "pickups": {
+          "mean": 35.742,
+          "mean_ci95": [
+            34.597875,
+            36.932125
+          ],
+          "iqm": 35.89,
+          "iqm_ci95": [
+            34.53975,
+            37.23605
+          ],
+          "n": 1000
+        },
+        "deposits": {
+          "mean": 24.728,
+          "mean_ci95": [
+            23.816675,
+            25.689275
+          ],
+          "iqm": 23.98,
+          "iqm_ci95": [
+            22.765949999999997,
+            25.186049999999998
+          ],
+          "n": 1000
+        },
+        "douses": {
+          "mean": 8.977,
+          "mean_ci95": [
+            8.515875,
+            9.4671
+          ],
+          "iqm": 7.318,
+          "iqm_ci95": [
+            6.86,
+            7.838
+          ],
+          "n": 1000
+        }
+      },
+      "win_rate": 0.291,
+      "draw_rate": 0.016,
+      "scenarios": {
+        "cases": {
+          "pickup_on_cart": {
+            "policy_rate": 1.0,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.95,
+            "n_seeds": 50,
+            "passed": true
+          },
+          "deposit_unlit": {
+            "policy_rate": 0.78,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": false
+          },
+          "douse_dim_rival": {
+            "policy_rate": 0.66,
+            "scripted_rate": 0.96,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": false
+          },
+          "scare_thief": {
+            "policy_rate": 0.54,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": false
+          },
+          "buy_tool": {
+            "policy_rate": 0.24,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": false
+          },
+          "safe_in_light": {
+            "policy_rate": 0.64,
+            "scripted_rate": 0.58,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": true
+          },
+          "feed_dying_lantern": {
+            "policy_rate": 0.82,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": true
+          },
+          "bell_shades_closing": {
+            "policy_rate": 0.12,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": false
+          },
+          "shade_between_cart": {
+            "policy_rate": 0.64,
+            "scripted_rate": 0.8,
+            "abs_threshold": 0.6,
+            "n_seeds": 50,
+            "passed": true
+          },
+          "hook_from_range": {
+            "policy_rate": 0.7,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.8,
+            "n_seeds": 50,
+            "passed": false
+          },
+          "roof_ladder_to_cart": {
+            "policy_rate": 0.26,
+            "scripted_rate": 1.0,
+            "abs_threshold": 0.7,
+            "n_seeds": 50,
+            "passed": false
+          }
+        },
+        "n_cases": 11,
+        "n_passed": 4,
+        "all_passed": false
+      },
+      "paired_vs_scripted": {
+        "tallow_score": {
+          "mean_diff": -28.82,
+          "mean_diff_ci95": [
+            -30.1782,
+            -27.477975
+          ],
+          "iqm_diff": -28.474,
+          "iqm_diff_ci95": [
+            -29.998450000000002,
+            -26.953950000000003
+          ],
+          "frac_better": 0.086,
+          "frac_worse": 0.905,
+          "ci_excludes_zero": true
+        },
+        "diff": {
+          "mean_diff": -31.653,
+          "mean_diff_ci95": [
+            -33.46210000000001,
+            -29.863675000000004
+          ],
+          "iqm_diff": -31.306,
+          "iqm_diff_ci95": [
+            -33.05855,
+            -29.5057
+          ],
+          "frac_better": 0.112,
+          "frac_worse": 0.883,
+          "ci_excludes_zero": true
+        },
+        "win": {
+          "mean_diff": -0.438,
+          "mean_diff_ci95": [
+            -0.474025,
+            -0.40197500000000014
+          ],
+          "iqm_diff": -0.454,
+          "iqm_diff_ci95": [
+            -0.516,
+            -0.392
+          ],
+          "frac_better": 0.039,
+          "frac_worse": 0.477,
+          "ci_excludes_zero": true
+        },
+        "tallow_lit_at_dawn": {
+          "mean_diff": -1.235,
+          "mean_diff_ci95": [
+            -1.354,
+            -1.12
+          ],
+          "iqm_diff": -1.214,
+          "iqm_diff_ci95": [
+            -1.33,
+            -1.104
+          ],
+          "frac_better": 0.172,
+          "frac_worse": 0.662,
+          "ci_excludes_zero": true
+        },
+        "embers_lost_to_shades": {
+          "mean_diff": 0.124,
+          "mean_diff_ci95": [
+            -0.060024999999999995,
+            0.32
+          ],
+          "iqm_diff": 0.098,
+          "iqm_diff_ci95": [
+            0.002,
+            0.202
+          ],
+          "frac_better": 0.337,
+          "frac_worse": 0.288,
+          "ci_excludes_zero": false
+        }
+      }
+    }
+  ],
+  "aggregate_paired_vs_init": {
+    "tallow_score": {
+      "mean_diff": 23.5088,
+      "mean_diff_ci95": [
+        22.868115000000003,
+        24.125455
+      ],
+      "ci_method": "stratified bootstrap over nights within runs",
+      "ci_excludes_zero": true
+    },
+    "diff": {
+      "mean_diff": 27.6616,
+      "mean_diff_ci95": [
+        26.89293,
+        28.489445
+      ],
+      "ci_method": "stratified bootstrap over nights within runs",
+      "ci_excludes_zero": true
+    },
+    "win": {
+      "mean_diff": 0.3542,
+      "mean_diff_ci95": [
+        0.339,
+        0.368805
+      ],
+      "ci_method": "stratified bootstrap over nights within runs",
+      "ci_excludes_zero": true
+    },
+    "tallow_lit_at_dawn": {
+      "mean_diff": 0.531,
+      "mean_diff_ci95": [
+        0.4888,
+        0.5736049999999999
+      ],
+      "ci_method": "stratified bootstrap over nights within runs",
+      "ci_excludes_zero": true
+    },
+    "embers_lost_to_shades": {
+      "mean_diff": -0.6302,
+      "mean_diff_ci95": [
+        -0.7050099999999999,
+        -0.5551850000000002
+      ],
+      "ci_method": "stratified bootstrap over nights within runs",
+      "ci_excludes_zero": true
+    }
+  },
+  "elapsed_seconds": 8827.1
+}

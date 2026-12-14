@@ -27,11 +27,15 @@ jobs:
           cache: pip
           cache-dependency-path: training/requirements.txt
       - run: pip install -r training/requirements.txt
+      - name: Install CPU PyTorch (training tests)
+        run: pip install -r training/requirements-train.txt --index-url https://download.pytorch.org/whl/cpu
       - run: python -m pytest training/tests -q
       - name: Golden files match the Python reference sim
         run: python training/scripts/make_golden.py --check
       - name: Sim v2 golden files match the Python reference
         run: python training/scripts/make_golden_v2.py --check
+      - name: Policy golden files match PyTorch
+        run: python training/scripts/make_golden_policy.py --check
 
   web:
     name: Web typecheck, lint, parity, static build

@@ -31,6 +31,7 @@ apps/web/.env*
 training/checkpoints/*.pt
 training/checkpoints/*.pth
 training/runs/
+/runs/
 models/checkpoints/
 *.pt
 *.pth
