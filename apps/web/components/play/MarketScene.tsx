@@ -1,24 +1,31 @@
 "use client";
 
 /**
- * Grey-box renderer for one night (Week 2). Primitive shapes only; Blender assets
- * replace them in Week 5. All motion is read from the GameSession every frame,
- * so React never re-renders during play.
+ * Grey-box renderer for one sim v2 night. Primitive shapes only; the Blender kit
+ * replaces them in Phases 6.4 and 6.5. All motion is read from the GameSession every
+ * frame, so React never re-renders during play.
+ *
+ * Height: street cells sit at y=0 and roof cells at y=ROOF_Y. Water and the void ring
+ * have height 0. Canal Walk has no roofs, but other district types do.
  */
 
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
+import { TOOL_COLOR } from "@/lib/game/palette";
 import type { GameSession, Pos } from "@/lib/game/session";
-import { BLOCK, BRIDGE, FLOOR, GRID, SPEC, WATER } from "@/lib/sim/sim";
+import { BLOCK, BRIDGE, FLOOR, LADDER, RAMP, ROOF, SPEC, VOID, WATER } from "@/lib/sim2/sim";
 
 const C = {
   night: "#1B1838",
   floor: "#4a4468",
   floorAlt: "#433d5f",
+  roof: "#5b4f7a",
   bridge: "#8a6248",
   block: "#5A8F6A",
   water: "#1F5C63",
+  void: "#0D0B14",
+  ramp: "#7a6a9a",
   keeper: "#FFB347",
   tallow: "#63E6D2",
   wick: "#FF7A3D",
@@ -26,68 +33,131 @@ const C = {
   shade: "#0D0B14",
   eye: "#E8E6FF",
   haze: "#E58FA0",
+  snuff: "#9b7bd4",
+  fence: "#c9a227",
+  smoke: "#b8b4cc",
 };
 
-const OFFSET = (GRID - 1) / 2;
-const wx = (x: number) => x - OFFSET;
-const wz = (y: number) => y - OFFSET;
+
+const ROOF_Y = 0.9;
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
-function interp(prev: Pos | undefined, cur: Pos, alpha: number): [number, number] {
+function makeBoard(size: number, height: number[][]) {
+  const off = (size - 1) / 2;
+  const baseY = (x: number, y: number) => {
+    const xi = Math.max(0, Math.min(size - 1, Math.round(x)));
+    const yi = Math.max(0, Math.min(size - 1, Math.round(y)));
+    return height[yi][xi] >= ROOF ? ROOF_Y : 0;
+  };
+  return { size, off, wx: (x: number) => x - off, wz: (y: number) => y - off, baseY };
+}
+type Board = ReturnType<typeof makeBoard>;
+
+function useBoard(session: GameSession): Board {
+  const { size, height } = session.sim;
+  return useMemo(() => makeBoard(size, height), [size, height]);
+}
+
+function interp(prev: Pos | null | undefined, cur: Pos, alpha: number): [number, number] {
   if (!prev) return [cur.x, cur.y];
   return [lerp(prev.x, cur.x, alpha), lerp(prev.y, cur.y, alpha)];
 }
 
-function Terrain({ grid }: { grid: number[][] }) {
+/** Height of a unit moving between two cells: ramps blend, other moves step at the midpoint. */
+function unitY(board: Board, prev: Pos | null | undefined, cur: Pos, alpha: number): number {
+  const to = board.baseY(cur.x, cur.y);
+  if (!prev) return to;
+  const from = board.baseY(prev.x, prev.y);
+  return from === to ? to : lerp(from, to, alpha);
+}
+
+function Terrain({ session }: { session: GameSession }) {
+  const { grid, height, size } = session.sim;
+  const board = useBoard(session);
   const cells = useMemo(() => {
-    const floor: [number, number, string][] = [];
-    const blocks: [number, number][] = [];
-    const water: [number, number][] = [];
-    for (let y = 0; y < GRID; y++) {
-      for (let x = 0; x < GRID; x++) {
+    const tiles: [number, number, number, string][] = []; // x, y, top y, colour
+    const walls: [number, number, number][] = []; // building columns under roofs
+    const blocks: [number, number, number][] = [];
+    const water: [number, number, string][] = [];
+    const ramps: [number, number, number][] = []; // x, y, rotation toward the roof
+    const ladders: [number, number, number][] = [];
+    const roofDir = (x: number, y: number): number => {
+      const dirs: [number, number, number][] = [
+        [0, -1, Math.PI],
+        [0, 1, 0],
+        [1, 0, Math.PI / 2],
+        [-1, 0, -Math.PI / 2],
+      ];
+      for (const [dx, dy, r] of dirs) {
+        const nx = x + dx;
+        const ny = y + dy;
+        if (nx >= 0 && ny >= 0 && nx < size && ny < size && height[ny][nx] >= ROOF) return r;
+      }
+      return 0;
+    };
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
         const c = grid[y][x];
-        if (c === FLOOR) floor.push([x, y, (x + y) % 2 ? C.floor : C.floorAlt]);
-        else if (c === BRIDGE) floor.push([x, y, C.bridge]);
-        else if (c === BLOCK) blocks.push([x, y]);
-        else if (c === WATER) water.push([x, y]);
+        const top = height[y][x] >= ROOF ? ROOF_Y : 0;
+        if (top > 0) walls.push([x, y, top]);
+        if (c === FLOOR) tiles.push([x, y, top, top > 0 ? C.roof : (x + y) % 2 ? C.floor : C.floorAlt]);
+        else if (c === BRIDGE) tiles.push([x, y, top, C.bridge]);
+        else if (c === BLOCK) blocks.push([x, y, top]);
+        else if (c === WATER) water.push([x, y, C.water]);
+        else if (c === VOID) water.push([x, y, C.void]);
+        else if (c === RAMP) ramps.push([x, y, roofDir(x, y)]);
+        else if (c === LADDER) {
+          tiles.push([x, y, 0, C.floorAlt]);
+          ladders.push([x, y, roofDir(x, y)]);
+        }
       }
     }
-    return { floor, blocks, water };
-  }, [grid]);
+    return { tiles, walls, blocks, water, ramps, ladders };
+  }, [grid, height, size]);
 
-  const floorRef = useRef<THREE.InstancedMesh>(null);
+  const tileRef = useRef<THREE.InstancedMesh>(null);
+  const wallRef = useRef<THREE.InstancedMesh>(null);
   const blockRef = useRef<THREE.InstancedMesh>(null);
   const waterRef = useRef<THREE.InstancedMesh>(null);
 
   useLayoutEffect(() => {
     const m = new THREE.Matrix4();
     const col = new THREE.Color();
-    cells.floor.forEach(([x, y, c], i) => {
-      m.makeTranslation(wx(x), -0.05, wz(y));
-      floorRef.current?.setMatrixAt(i, m);
-      floorRef.current?.setColorAt(i, col.set(c));
+    cells.tiles.forEach(([x, y, top, c], i) => {
+      m.makeTranslation(board.wx(x), top - 0.05, board.wz(y));
+      tileRef.current?.setMatrixAt(i, m);
+      tileRef.current?.setColorAt(i, col.set(c));
     });
-    cells.blocks.forEach(([x, y], i) => {
-      m.makeTranslation(wx(x), 0.35, wz(y));
+    cells.walls.forEach(([x, y, top], i) => {
+      m.makeScale(1, top, 1).setPosition(board.wx(x), top / 2 - 0.1, board.wz(y));
+      wallRef.current?.setMatrixAt(i, m);
+    });
+    cells.blocks.forEach(([x, y, top], i) => {
+      m.makeTranslation(board.wx(x), top + 0.35, board.wz(y));
       blockRef.current?.setMatrixAt(i, m);
     });
-    cells.water.forEach(([x, y], i) => {
-      m.makeTranslation(wx(x), -0.2, wz(y));
+    cells.water.forEach(([x, y, c], i) => {
+      m.makeTranslation(board.wx(x), -0.2, board.wz(y));
       waterRef.current?.setMatrixAt(i, m);
+      waterRef.current?.setColorAt(i, col.set(c));
     });
-    for (const r of [floorRef, blockRef, waterRef]) {
+    for (const r of [tileRef, wallRef, blockRef, waterRef]) {
       if (r.current) {
         r.current.instanceMatrix.needsUpdate = true;
         if (r.current.instanceColor) r.current.instanceColor.needsUpdate = true;
       }
     }
-  }, [cells]);
+  }, [cells, board]);
 
   return (
     <group>
-      <instancedMesh ref={floorRef} args={[undefined, undefined, cells.floor.length]}>
+      <instancedMesh ref={tileRef} args={[undefined, undefined, cells.tiles.length]}>
         <boxGeometry args={[0.98, 0.1, 0.98]} />
         <meshStandardMaterial />
+      </instancedMesh>
+      <instancedMesh ref={wallRef} args={[undefined, undefined, Math.max(1, cells.walls.length)]} visible={cells.walls.length > 0}>
+        <boxGeometry args={[1, 1, 1]} />
+        <meshStandardMaterial color="#2f2a48" flatShading />
       </instancedMesh>
       <instancedMesh ref={blockRef} args={[undefined, undefined, cells.blocks.length]}>
         <boxGeometry args={[0.96, 0.7, 0.96]} />
@@ -95,8 +165,26 @@ function Terrain({ grid }: { grid: number[][] }) {
       </instancedMesh>
       <instancedMesh ref={waterRef} args={[undefined, undefined, cells.water.length]}>
         <boxGeometry args={[1, 0.1, 1]} />
-        <meshStandardMaterial color={C.water} emissive={C.water} emissiveIntensity={0.35} />
+        <meshStandardMaterial emissive={C.water} emissiveIntensity={0.25} />
       </instancedMesh>
+      {cells.ramps.map(([x, y, r]) => (
+        <group key={`r${x},${y}`} position={[board.wx(x), 0, board.wz(y)]} rotation={[0, r, 0]}>
+          <mesh position={[0, ROOF_Y / 2 - 0.05, 0]} rotation={[Math.atan2(ROOF_Y, 1), 0, 0]}>
+            <boxGeometry args={[0.96, 0.08, Math.hypot(1, ROOF_Y)]} />
+            <meshStandardMaterial color={C.ramp} flatShading />
+          </mesh>
+        </group>
+      ))}
+      {cells.ladders.map(([x, y, r]) => (
+        <group key={`l${x},${y}`} position={[board.wx(x), 0, board.wz(y)]} rotation={[0, r, 0]}>
+          {[0.2, 0.45, 0.7].map((h) => (
+            <mesh key={h} position={[0, h, 0.42]}>
+              <boxGeometry args={[0.5, 0.04, 0.04]} />
+              <meshStandardMaterial color={C.bridge} />
+            </mesh>
+          ))}
+        </group>
+      ))}
     </group>
   );
 }
@@ -108,8 +196,10 @@ function ownerColor(session: GameSession, owner: number): string {
 }
 
 function Lanterns({ session }: { session: GameSession }) {
+  const board = useBoard(session);
   const bulbs = useRef<(THREE.Mesh | null)[]>([]);
   const glows = useRef<(THREE.Mesh | null)[]>([]);
+  const oil = useRef<(THREE.Mesh | null)[]>([]);
   const col = useMemo(() => new THREE.Color(), []);
   useFrame(() => {
     session.sim.lanterns.forEach((l, i) => {
@@ -129,25 +219,45 @@ function Lanterns({ session }: { session: GameSession }) {
         mat.color.set(ownerColor(session, l.owner));
         mat.opacity = 0.08 + 0.17 * k;
       }
+      if (oil.current[i]) oil.current[i]!.visible = l.oil > 0;
     });
   });
   return (
     <group>
       {session.sim.lanterns.map((l, i) => (
-        <group key={i} position={[wx(l.x), 0, wz(l.y)]}>
+        <group key={i} position={[board.wx(l.x), board.baseY(l.x, l.y), board.wz(l.y)]}>
           <mesh position={[0, 0.35, 0]}>
             <cylinderGeometry args={[0.04, 0.05, 0.7, 6]} />
             <meshStandardMaterial color="#2b2742" />
           </mesh>
-          <mesh ref={(m) => {
+          <mesh
+            ref={(m) => {
               bulbs.current[i] = m;
-            }} position={[0, 0.78, 0]}>
+            }}
+            position={[0, 0.78, 0]}
+          >
             <icosahedronGeometry args={[0.16, 0]} />
             <meshStandardMaterial toneMapped={false} />
           </mesh>
-          <mesh ref={(m) => {
+          {/* Oil keeps a lantern from fading: a ring around the bulb while it lasts. */}
+          <mesh
+            ref={(m) => {
+              oil.current[i] = m;
+            }}
+            position={[0, 0.78, 0]}
+            rotation={[Math.PI / 2, 0, 0]}
+            visible={false}
+          >
+            <torusGeometry args={[0.26, 0.025, 6, 16]} />
+            <meshStandardMaterial color={TOOL_COLOR[4]} emissive={TOOL_COLOR[4]} emissiveIntensity={1.5} toneMapped={false} />
+          </mesh>
+          <mesh
+            ref={(m) => {
               glows.current[i] = m;
-            }} position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+            }}
+            position={[0, 0.02, 0]}
+            rotation={[-Math.PI / 2, 0, 0]}
+          >
             <planeGeometry args={[3, 3]} />
             <meshBasicMaterial transparent depthWrite={false} />
           </mesh>
@@ -158,6 +268,7 @@ function Lanterns({ session }: { session: GameSession }) {
 }
 
 function Carts({ session }: { session: GameSession }) {
+  const board = useBoard(session);
   const pips = useRef<(THREE.Mesh | null)[][]>([]);
   useFrame(() => {
     session.sim.carts.forEach((c, i) => {
@@ -169,7 +280,7 @@ function Carts({ session }: { session: GameSession }) {
   return (
     <group>
       {session.sim.carts.map((c, i) => (
-        <group key={i} position={[wx(c.x), 0, wz(c.y)]}>
+        <group key={i} position={[board.wx(c.x), board.baseY(c.x, c.y), board.wz(c.y)]}>
           <mesh position={[0, 0.18, 0]}>
             <boxGeometry args={[0.7, 0.3, 0.5]} />
             <meshStandardMaterial color="#b07a52" flatShading />
@@ -204,19 +315,26 @@ function Carts({ session }: { session: GameSession }) {
 }
 
 function Lighter({ session, index, color, height }: { session: GameSession; index: number; color: string; height: number }) {
+  const board = useBoard(session);
   const ref = useRef<THREE.Group>(null);
   const carry = useRef<(THREE.Mesh | null)[]>([]);
+  const tool = useRef<THREE.Mesh>(null);
   useFrame(({ clock }) => {
     const lt = session.sim.lighters[index];
-    const [x, y] = interp(session.prev.lighters[index], lt, session.alpha);
+    const prev = session.prev.lighters[index];
+    const [x, y] = interp(prev, lt, session.alpha);
     if (ref.current) {
       const bob = Math.sin(clock.getElapsedTime() * 6 + index) * 0.04;
-      ref.current.position.set(wx(x), bob, wz(y));
+      ref.current.position.set(board.wx(x), unitY(board, prev, lt, session.alpha) + bob, board.wz(y));
       ref.current.scale.setScalar(lt.stun > 0 ? 0.8 : 1);
     }
     carry.current.forEach((m, k) => {
       if (m) m.visible = k < lt.carry;
     });
+    if (tool.current) {
+      tool.current.visible = lt.tool > 0;
+      (tool.current.material as THREE.MeshStandardMaterial).color.set(TOOL_COLOR[lt.tool]);
+    }
   });
   return (
     <group ref={ref}>
@@ -226,18 +344,28 @@ function Lighter({ session, index, color, height }: { session: GameSession; inde
       </mesh>
       <pointLight position={[0, height + 0.2, 0]} color={color} intensity={1.2} distance={2.5} />
       {Array.from({ length: SPEC.max_carry }, (_, k) => (
-        <mesh key={k} ref={(m) => {
-              carry.current[k] = m;
-            }} position={[-0.2 + k * 0.2, height + 0.25, 0]}>
+        <mesh
+          key={k}
+          ref={(m) => {
+            carry.current[k] = m;
+          }}
+          position={[-0.2 + k * 0.2, height + 0.25, 0]}
+        >
           <sphereGeometry args={[0.07, 8, 8]} />
           <meshStandardMaterial color={C.keeper} emissive={C.keeper} emissiveIntensity={3} toneMapped={false} />
         </mesh>
       ))}
+      {/* Held tool: a small cube at the hip in the tool's colour. */}
+      <mesh ref={tool} position={[0.26, height * 0.45, 0]} visible={false}>
+        <boxGeometry args={[0.12, 0.12, 0.12]} />
+        <meshStandardMaterial />
+      </mesh>
     </group>
   );
 }
 
 function Shades({ session }: { session: GameSession }) {
+  const board = useBoard(session);
   const MAX = Math.max(...SPEC.shade.schedule.map(([, n]) => n));
   const refs = useRef<(THREE.Group | null)[]>([]);
   useFrame(({ clock }) => {
@@ -247,18 +375,23 @@ function Shades({ session }: { session: GameSession }) {
       const s = session.sim.shades[i];
       g.visible = !!s;
       if (!s) continue;
-      const [x, y] = interp(session.prev.shades[i], s, session.alpha);
+      const prev = session.prev.shades[i];
+      const [x, y] = interp(prev, s, session.alpha);
       const pulse = 1 + Math.sin(clock.getElapsedTime() * 3 + i) * 0.08;
-      g.position.set(wx(x), 0.03, wz(y));
+      g.position.set(board.wx(x), unitY(board, prev, s, session.alpha) + 0.03, board.wz(y));
       g.scale.set(pulse * (s.sated > 0 ? 0.7 : 1), 1, pulse * (s.sated > 0 ? 0.7 : 1));
     }
   });
   return (
     <group>
       {Array.from({ length: MAX }, (_, i) => (
-        <group key={i} ref={(g) => {
-              refs.current[i] = g;
-            }} visible={false}>
+        <group
+          key={i}
+          ref={(g) => {
+            refs.current[i] = g;
+          }}
+          visible={false}
+        >
           <mesh position={[0, 0.06, 0]}>
             <cylinderGeometry args={[0.42, 0.48, 0.12, 12]} />
             <meshStandardMaterial color={C.shade} roughness={0.2} />
@@ -275,20 +408,184 @@ function Shades({ session }: { session: GameSession }) {
   );
 }
 
+/** Snuff, the ember thief: a low, hunched shape that flattens while stunned. */
+function Snuff({ session }: { session: GameSession }) {
+  const board = useBoard(session);
+  const ref = useRef<THREE.Group>(null);
+  const loot = useRef<(THREE.Mesh | null)[]>([]);
+  useFrame(({ clock }) => {
+    const th = session.sim.thief;
+    if (!ref.current) return;
+    ref.current.visible = th !== null;
+    if (!th) return;
+    const prev = session.prev.thief;
+    const [x, y] = interp(prev, th, session.alpha);
+    const skitter = Math.abs(Math.sin(clock.getElapsedTime() * 9)) * 0.05;
+    ref.current.position.set(board.wx(x), unitY(board, prev, th, session.alpha) + skitter, board.wz(y));
+    ref.current.scale.set(1, th.stun > 0 ? 0.5 : 1, 1);
+    loot.current.forEach((m, k) => {
+      if (m) m.visible = k < th.carry;
+    });
+  });
+  return (
+    <group ref={ref} visible={false}>
+      <mesh position={[0, 0.25, 0]}>
+        <coneGeometry args={[0.26, 0.5, 5]} />
+        <meshStandardMaterial color={C.snuff} flatShading />
+      </mesh>
+      {Array.from({ length: SPEC.thief.max_carry }, (_, k) => (
+        <mesh
+          key={k}
+          ref={(m) => {
+            loot.current[k] = m;
+          }}
+          position={[-0.15 + k * 0.15, 0.58, 0]}
+        >
+          <sphereGeometry args={[0.055, 8, 8]} />
+          <meshStandardMaterial color={C.keeper} emissive={C.keeper} emissiveIntensity={2} toneMapped={false} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+/** The Fence: a trader's barrow with a sign showing today's tool offer. */
+function Fence({ session }: { session: GameSession }) {
+  const board = useBoard(session);
+  const ref = useRef<THREE.Group>(null);
+  const sign = useRef<THREE.Mesh>(null);
+  useFrame(() => {
+    const m = session.sim.merchant;
+    if (!ref.current) return;
+    ref.current.visible = m !== null;
+    if (!m) return;
+    const prev = session.prev.merchant;
+    const [x, y] = interp(prev, m, session.alpha);
+    ref.current.position.set(board.wx(x), unitY(board, prev, m, session.alpha), board.wz(y));
+    if (sign.current) {
+      const mat = sign.current.material as THREE.MeshStandardMaterial;
+      mat.color.set(TOOL_COLOR[m.offer]);
+      mat.emissive.set(TOOL_COLOR[m.offer]);
+    }
+  });
+  return (
+    <group ref={ref} visible={false}>
+      <mesh position={[0, 0.35, 0]}>
+        <cylinderGeometry args={[0.24, 0.3, 0.7, 6]} />
+        <meshStandardMaterial color={C.fence} flatShading />
+      </mesh>
+      <mesh position={[0, 0.82, 0]}>
+        <sphereGeometry args={[0.18, 8, 8]} />
+        <meshStandardMaterial color="#d9c48a" flatShading />
+      </mesh>
+      <mesh ref={sign} position={[0, 1.2, 0]} rotation={[0, Math.PI / 4, 0]}>
+        <octahedronGeometry args={[0.14, 0]} />
+        <meshStandardMaterial emissiveIntensity={1.4} toneMapped={false} />
+      </mesh>
+    </group>
+  );
+}
+
+/**
+ * Timed objects: bell lures (a ring), smoke clouds (grey puffs) and pings (a beam).
+ * Pools of meshes are reused each frame; nothing is created during play.
+ */
+function Timed({ session }: { session: GameSession }) {
+  const board = useBoard(session);
+  const POOL = 6;
+  const lures = useRef<(THREE.Mesh | null)[]>([]);
+  const smokes = useRef<(THREE.Group | null)[]>([]);
+  const pings = useRef<(THREE.Mesh | null)[]>([]);
+  useFrame(({ clock }) => {
+    const t = clock.getElapsedTime();
+    const place = <T extends THREE.Object3D>(pool: (T | null)[], items: { x: number; y: number }[], f?: (o: T, k: number) => void) => {
+      pool.forEach((o, k) => {
+        if (!o) return;
+        const it = items[k];
+        o.visible = !!it;
+        if (!it) return;
+        o.position.set(board.wx(it.x), board.baseY(it.x, it.y), board.wz(it.y));
+        f?.(o, k);
+      });
+    };
+    place(lures.current, session.sim.lures, (o) => o.scale.setScalar(1 + 0.25 * Math.sin(t * 4)));
+    place(smokes.current, session.sim.smokes, (o, k) => (o.rotation.y = t * 0.3 + k));
+    place(pings.current, session.sim.pings, (o, k) => {
+      const owner = session.sim.pings[k].owner;
+      const mat = (o as THREE.Mesh).material as THREE.MeshBasicMaterial;
+      mat.color.set(owner === 0 ? C.keeper : session.mode === "coop" ? C.wick : C.tallow);
+      mat.opacity = 0.35 + 0.15 * Math.sin(t * 6);
+    });
+  });
+  return (
+    <group>
+      {Array.from({ length: POOL }, (_, k) => (
+        <mesh
+          key={`lure${k}`}
+          ref={(m) => {
+            lures.current[k] = m;
+          }}
+          position={[0, 0.05, 0]}
+          rotation={[-Math.PI / 2, 0, 0]}
+          visible={false}
+        >
+          <ringGeometry args={[0.55, 0.7, 24]} />
+          <meshBasicMaterial color={TOOL_COLOR[2]} transparent opacity={0.7} side={THREE.DoubleSide} />
+        </mesh>
+      ))}
+      {Array.from({ length: POOL }, (_, k) => (
+        <group
+          key={`smoke${k}`}
+          ref={(g) => {
+            smokes.current[k] = g;
+          }}
+          visible={false}
+        >
+          {[
+            [0, 0.4, 0, 0.7],
+            [0.6, 0.3, 0.3, 0.5],
+            [-0.5, 0.35, -0.4, 0.55],
+            [0.2, 0.6, -0.6, 0.45],
+          ].map(([x, y, z, r], i) => (
+            <mesh key={i} position={[x, y, z]}>
+              <sphereGeometry args={[r, 10, 8]} />
+              <meshStandardMaterial color={C.smoke} transparent opacity={0.45} depthWrite={false} />
+            </mesh>
+          ))}
+        </group>
+      ))}
+      {Array.from({ length: 4 }, (_, k) => (
+        <mesh
+          key={`ping${k}`}
+          ref={(m) => {
+            pings.current[k] = m;
+          }}
+          position={[0, 0, 0]}
+          visible={false}
+        >
+          <cylinderGeometry args={[0.08, 0.08, 6, 8, 1, true]} />
+          <meshBasicMaterial transparent depthWrite={false} toneMapped={false} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
 function Driver({ session }: { session: GameSession }) {
   useFrame((_, dt) => session.update(dt * 1000));
   return null;
 }
 
-function CameraRig() {
+function CameraRig({ size: boardSize }: { size: number }) {
   const { camera, size } = useThree();
   useLayoutEffect(() => {
     const aspect = size.width / Math.max(1, size.height);
-    // Fit the whole 24x24 board: wider screens need less distance than tall ones.
-    const dist = aspect < 1.2 ? 40 / Math.max(aspect, 0.55) : 36;
+    // Fit the whole board: wider screens need less distance than tall ones.
+    const k = boardSize / 24;
+    const dist = (aspect < 1.2 ? 40 / Math.max(aspect, 0.55) : 36) * k;
     camera.position.set(0, dist * 0.86, dist * 0.5);
     camera.lookAt(0, 0, 0.6);
-  }, [camera, size]);
+  }, [camera, size, boardSize]);
   return null;
 }
 
@@ -301,11 +598,14 @@ export default function MarketScene({ session }: { session: GameSession }) {
       <hemisphereLight args={["#E58FA0", "#2b2742", 1.1]} />
       <ambientLight intensity={0.25} color="#a99be6" />
       <directionalLight position={[-6, 12, 4]} intensity={0.9} color="#c9bfff" />
-      <CameraRig />
+      <CameraRig size={session.sim.size} />
       <Driver session={session} />
-      <Terrain grid={session.sim.grid} />
+      <Terrain session={session} />
       <Lanterns session={session} />
       <Carts session={session} />
+      <Timed session={session} />
+      <Fence session={session} />
+      <Snuff session={session} />
       <Lighter session={session} index={0} color={C.keeper} height={0.9} />
       <Lighter session={session} index={1} color={agentColor} height={0.7} />
       <Shades session={session} />

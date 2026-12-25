@@ -2,13 +2,21 @@
  * Run records: what an opted-in player's night looks like when shared.
  * Only the map seed, mode, brain id, the two action sequences and scores, and
  * a random anonymous id. No name, email, IP, device or timing data.
- * Actions are stored as digit strings ("0".."5"), one character per tick.
+ * Actions are stored as digit strings, one character per tick.
+ *
+ * Versions (old records stay valid, and they are never mixed, because `v` and `spec` are stored):
+ * - v1: sim v1 (24×24 market), actions "0".."5", agent "scripted@1" or "random@1".
+ * - v2: sim v2, one district of type PLAY_LAYOUT ("canal"), actions "0".."7"
+ *   (stay, N, S, E, W, interact, use tool, ping), agent "scripted-v2@1".
  */
 
 import { ScriptedBrain, RandomBrain, type Brain } from "../sim/brains";
-import { N_ACTIONS, SPEC, Sim } from "../sim/sim";
+import { N_ACTIONS as N_ACTIONS_V1, SPEC as SPEC_V1, Sim as SimV1 } from "../sim/sim";
+import { Cast } from "../sim2/brains";
+import { N_LIGHTER_ACTIONS, SPEC as SPEC_V2 } from "../sim2/sim";
+import { newPlaySim } from "../game/play";
 
-export const RECORD_VERSION = 1;
+export const RECORD_VERSION = 2;
 
 export interface RunRecord {
   v: number;
@@ -23,6 +31,28 @@ export interface RunRecord {
   anonId: string;
 }
 
+interface VersionRules {
+  spec: string;
+  ticks: number;
+  actions: RegExp;
+  brains: Set<string>;
+}
+
+const RULES: Record<number, VersionRules> = {
+  1: {
+    spec: SPEC_V1.version,
+    ticks: SPEC_V1.ticks_per_night,
+    actions: new RegExp(`^[0-${N_ACTIONS_V1 - 1}]*$`),
+    brains: new Set(["scripted@1"]),
+  },
+  2: {
+    spec: SPEC_V2.version,
+    ticks: SPEC_V2.ticks_per_night,
+    actions: new RegExp(`^[0-${N_LIGHTER_ACTIONS - 1}]*$`),
+    brains: new Set(["scripted-v2@1"]),
+  },
+};
+
 export function buildRunRecord(p: {
   seed: number;
   mode: "race" | "coop";
@@ -35,7 +65,7 @@ export function buildRunRecord(p: {
 }): RunRecord {
   return {
     v: RECORD_VERSION,
-    spec: SPEC.version,
+    spec: RULES[RECORD_VERSION].spec,
     seed: p.seed,
     mode: p.mode,
     agentBrain: p.agentBrain,
@@ -48,8 +78,6 @@ export function buildRunRecord(p: {
 }
 
 const ANON_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const ACTIONS = new RegExp(`^[0-${N_ACTIONS - 1}]*$`);
-const KNOWN_BRAINS = new Set(["scripted@1"]);
 
 /** Cheap structural validation (safe to run in a Cloudflare Worker within its CPU limit). */
 export function validateRunRecord(x: unknown): { ok: true; run: RunRecord } | { ok: false; error: string } {
@@ -58,17 +86,18 @@ export function validateRunRecord(x: unknown): { ok: true; run: RunRecord } | { 
   const keys = ["v", "spec", "seed", "mode", "agentBrain", "human", "agent", "humanScore", "agentScore", "anonId"];
   const extra = Object.keys(r).filter((k) => !keys.includes(k));
   if (extra.length) return { ok: false, error: `unexpected fields: ${extra.join(",")}` };
-  if (r.v !== RECORD_VERSION) return { ok: false, error: "unsupported record version" };
-  if (r.spec !== SPEC.version) return { ok: false, error: "spec version mismatch" };
+  const rules = typeof r.v === "number" ? RULES[r.v] : undefined;
+  if (!rules) return { ok: false, error: "unsupported record version" };
+  if (r.spec !== rules.spec) return { ok: false, error: "spec version mismatch" };
   if (!Number.isInteger(r.seed) || (r.seed as number) < 0 || (r.seed as number) > 2_000_000_000) {
     return { ok: false, error: "bad seed" };
   }
   if (r.mode !== "race" && r.mode !== "coop") return { ok: false, error: "bad mode" };
-  if (typeof r.agentBrain !== "string" || !KNOWN_BRAINS.has(r.agentBrain)) return { ok: false, error: "unknown brain" };
+  if (typeof r.agentBrain !== "string" || !rules.brains.has(r.agentBrain)) return { ok: false, error: "unknown brain" };
   for (const k of ["human", "agent"] as const) {
     const s = r[k];
-    if (typeof s !== "string" || s.length !== SPEC.ticks_per_night || !ACTIONS.test(s)) {
-      return { ok: false, error: `bad ${k} actions (a full night of ${SPEC.ticks_per_night} ticks is required)` };
+    if (typeof s !== "string" || s.length !== rules.ticks || !rules.actions.test(s)) {
+      return { ok: false, error: `bad ${k} actions (a full night of ${rules.ticks} ticks is required)` };
     }
   }
   for (const k of ["humanScore", "agentScore"] as const) {
@@ -79,10 +108,42 @@ export function validateRunRecord(x: unknown): { ok: true; run: RunRecord } | { 
   return { ok: true, run: r as unknown as RunRecord };
 }
 
-function brainFor(id: string, seed: number): Brain {
+function brainForV1(id: string, seed: number): Brain {
   if (id === "scripted@1") return new ScriptedBrain(seed, 1);
   if (id === "random@1") return new RandomBrain(seed, 1);
   throw new Error(`no brain for ${id}`);
+}
+
+type Replay = { ok: true } | { ok: false; error: string };
+
+function replayV1(run: RunRecord): Replay {
+  const sim = new SimV1(run.seed, run.mode === "coop");
+  const agent = brainForV1(run.agentBrain, run.seed);
+  for (let t = 0; t < run.human.length; t++) {
+    const a = agent.act(sim, 1);
+    if (a !== Number(run.agent[t])) return { ok: false, error: `agent action differs at tick ${t}` };
+    sim.step([Number(run.human[t]), a]);
+  }
+  if (!sim.done) return { ok: false, error: "run ended before dawn" };
+  return checkScores(run, sim.teamScore(sim.lighters[0].team), sim.teamScore(sim.lighters[1].team));
+}
+
+function replayV2(run: RunRecord): Replay {
+  if (run.agentBrain !== "scripted-v2@1") return { ok: false, error: `no brain for ${run.agentBrain}` };
+  const sim = newPlaySim(run.seed, run.mode);
+  const cast = new Cast(sim, run.seed);
+  for (let t = 0; t < run.human.length; t++) {
+    const a = cast.actions(sim, new Map([[0, Number(run.human[t])]]));
+    if (a.lighters[1] !== Number(run.agent[t])) return { ok: false, error: `agent action differs at tick ${t}` };
+    sim.step(a.lighters, a.shades, a.thief, a.merchant);
+  }
+  if (!sim.done) return { ok: false, error: "run ended before dawn" };
+  return checkScores(run, sim.teamScore(sim.lighters[0].team), sim.teamScore(sim.lighters[1].team));
+}
+
+function checkScores(run: RunRecord, human: number, agent: number): Replay {
+  if (human !== run.humanScore || agent !== run.agentScore) return { ok: false, error: "scores do not reproduce" };
+  return { ok: true };
 }
 
 /**
@@ -90,17 +151,8 @@ function brainFor(id: string, seed: number): Brain {
  * the agent brain must choose exactly the recorded agent actions, and the final
  * scores must match. Used by the offline data pipeline and tests, not the Worker.
  */
-export function replayRunRecord(run: RunRecord): { ok: true } | { ok: false; error: string } {
-  const sim = new Sim(run.seed, run.mode === "coop");
-  const agent = brainFor(run.agentBrain, run.seed);
-  for (let t = 0; t < run.human.length; t++) {
-    const a = agent.act(sim, 1);
-    if (a !== Number(run.agent[t])) return { ok: false, error: `agent action differs at tick ${t}` };
-    sim.step([Number(run.human[t]), a]);
-  }
-  if (!sim.done) return { ok: false, error: "run ended before dawn" };
-  const human = sim.teamScore(sim.lighters[0].team);
-  const agentScore = sim.teamScore(sim.lighters[1].team);
-  if (human !== run.humanScore || agentScore !== run.agentScore) return { ok: false, error: "scores do not reproduce" };
-  return { ok: true };
+export function replayRunRecord(run: RunRecord): Replay {
+  if (run.v === 1) return replayV1(run);
+  if (run.v === 2) return replayV2(run);
+  return { ok: false, error: "unsupported record version" };
 }

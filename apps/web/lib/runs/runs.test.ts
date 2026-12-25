@@ -1,6 +1,10 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { GameSession, TICK_MS, dailySeed } from "../game/session";
-import { Rng, SPEC } from "../sim/sim";
+import { GameSession, PLAY_LAYOUT, TICK_MS, dailySeed } from "../game/session";
+import { ScriptedBrain } from "../sim/brains";
+import { Rng, SPEC as SPEC_V1, Sim as SimV1 } from "../sim/sim";
+import { N_LIGHTER_ACTIONS, SPEC } from "../sim2/sim";
 import { replayRunRecord, validateRunRecord, type RunRecord } from "./record";
 
 const ANON = "123e4567-e89b-42d3-a456-426614174000";
@@ -9,7 +13,7 @@ const ANON = "123e4567-e89b-42d3-a456-426614174000";
 function playNight(seed: number, mode: "race" | "coop"): GameSession {
   const s = new GameSession(seed, mode);
   const rng = new Rng(seed + 99);
-  while (!s.done) s.tick(rng.int(6));
+  while (!s.done) s.tick(rng.int(N_LIGHTER_ACTIONS));
   return s;
 }
 
@@ -53,6 +57,12 @@ describe("game session", () => {
     s.queueInteract();
     s.update(TICK_MS);
     expect(s.humanActions.at(-1)).toBe(5);
+    s.queueTool();
+    s.update(TICK_MS);
+    expect(s.humanActions.at(-1)).toBe(6);
+    s.queuePing();
+    s.update(TICK_MS);
+    expect(s.humanActions.at(-1)).toBe(7);
     s.releaseAll();
     s.update(TICK_MS);
     expect(s.humanActions.at(-1)).toBe(0);
@@ -108,7 +118,9 @@ describe("run records", () => {
     ["extra field", (r) => ({ ...r, email: "a@b.c" })],
     ["wrong spec", (r) => ({ ...r, spec: "0.0.1" })],
     ["short night", (r) => ({ ...r, human: r.human.slice(1) })],
-    ["bad action digit", (r) => ({ ...r, human: "9" + r.human.slice(1) })],
+    ["bad action digit", (r) => ({ ...r, human: "8" + r.human.slice(1) })],
+    ["v1 spec on a v2 record", (r) => ({ ...r, spec: SPEC_V1.version })],
+    ["v1 brain on a v2 record", (r) => ({ ...r, agentBrain: "scripted@1" })],
     ["unknown brain", (r) => ({ ...r, agentBrain: "ppo@99" })],
     ["negative score", (r) => ({ ...r, agentScore: -1 })],
     ["float seed", (r) => ({ ...r, seed: 1.5 })],
@@ -118,6 +130,88 @@ describe("run records", () => {
   for (const [name, mutate] of bad) {
     it(`rejects: ${name}`, () => {
       expect(validateRunRecord(mutate(good()))).toMatchObject({ ok: false });
+    });
+  }
+});
+
+describe("run records, version 1 (sim v1 nights from earlier builds)", () => {
+  /** Builds a v1 record the way the Week 2 build did. */
+  function v1Record(seed: number, mode: "race" | "coop"): RunRecord {
+    const sim = new SimV1(seed, mode === "coop");
+    const agent = new ScriptedBrain(seed, 1);
+    const rng = new Rng(seed + 99);
+    const human: number[] = [];
+    const ag: number[] = [];
+    while (!sim.done) {
+      const h = rng.int(6);
+      const a = agent.act(sim, 1);
+      sim.step([h, a]);
+      human.push(h);
+      ag.push(a);
+    }
+    return {
+      v: 1,
+      spec: SPEC_V1.version,
+      seed,
+      mode,
+      agentBrain: "scripted@1",
+      human: human.join(""),
+      agent: ag.join(""),
+      humanScore: sim.teamScore(sim.lighters[0].team),
+      agentScore: sim.teamScore(sim.lighters[1].team),
+      anonId: ANON,
+    };
+  }
+
+  it("still validates and replays", () => {
+    const rec = v1Record(41, "race");
+    expect(validateRunRecord(rec)).toMatchObject({ ok: true });
+    expect(replayRunRecord(rec)).toEqual({ ok: true });
+    expect(replayRunRecord({ ...rec, agentScore: rec.agentScore + 1 })).toMatchObject({ ok: false });
+  });
+
+  it("rejects v2 actions in a v1 record", () => {
+    const rec = v1Record(42, "coop");
+    expect(validateRunRecord({ ...rec, human: "7" + rec.human.slice(1) })).toMatchObject({ ok: false });
+  });
+});
+
+interface PlayNight {
+  seed: number;
+  mode: "race" | "coop";
+  human: string;
+  agent: string;
+  hashes: number[];
+  human_score: number;
+  agent_score: number;
+}
+const play = JSON.parse(readFileSync(resolve(__dirname, "../../../../shared/golden/v2/play.json"), "utf-8")) as {
+  spec: string;
+  layout: string[];
+  nights: PlayNight[];
+};
+
+describe("play session vs the Python reference (shared/golden/v2/play.json)", () => {
+  it("uses the same spec and district", () => {
+    expect(play.spec).toBe(SPEC.version);
+    expect(play.layout).toEqual([...PLAY_LAYOUT]);
+  });
+
+  for (const n of play.nights) {
+    it(`seed ${n.seed} ${n.mode}: every tick's state hash, the agent's actions and the scores match`, () => {
+      const s = new GameSession(n.seed, n.mode);
+      let firstBad = -1;
+      for (let t = 0; t < n.human.length; t++) {
+        s.tick(Number(n.human[t]));
+        if (firstBad < 0 && s.sim.stateHash() !== n.hashes[t]) firstBad = t;
+      }
+      expect(firstBad).toBe(-1);
+      expect(s.done).toBe(true);
+      expect(s.agentActions.join("")).toBe(n.agent);
+      expect([s.humanScore(), s.agentScore()]).toEqual([n.human_score, n.agent_score]);
+      const rec = s.toRecord(ANON);
+      expect(validateRunRecord(rec)).toMatchObject({ ok: true });
+      expect(replayRunRecord(rec)).toEqual({ ok: true });
     });
   }
 });

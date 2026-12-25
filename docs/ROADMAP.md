@@ -47,7 +47,7 @@ changes in **how it looks**, and what **done** means. Weeks are estimates for pa
 
 | Phase | Works | Looks | Done when |
 |---|---|---|---|
-| 6.1 | `/play` moves to **sim v2**, on one district (Canal Walk) | Same grey-box, new layout (height, bridges, tools) | A seeded night's state hash in the browser matches Python's |
+| 6.1 ✅ | `/play` moves to **sim v2**, on one district (Canal Walk) | Same grey-box, new layout (height, bridges, tools) | A seeded night's state hash in the browser matches Python's |
 | 6.2 | **Trained brains in the browser**: a Web Worker runs Tallow and the Shades through `lib/policy/net.ts`; weights are in `public/models/` with a sha256 manifest; scripted AI is the fallback | A small "brain: trained / scripted" badge per character | In-browser actions equal the Python goldens; per-decision inference time is measured and written down |
 | 6.3 | — | **Art direction lock**: a lighting test scene, AgX vs ACES side by side, and concept sheets for the Keeper, Wick, Tallow and a Shade | Screenshots committed; one choice recorded with its reason |
 | 6.4 | — | **Canal Walk kit** in Blender: a modular 1 m grid kit and a palette texture, exported as glTF and run through `gltf-transform` | Draw calls, triangles and MB measured against the §6.4 budgets |

@@ -1,6 +1,6 @@
 /**
- * Keyboard input for the play screen. Maps keys to sim actions (env_spec.json "actions":
- * stay, north, south, east, west, interact). North is "up" on screen.
+ * Keyboard input for the play screen. Maps keys to sim v2 lighter actions (env_spec.json
+ * "lighter_actions": stay, north, south, east, west, interact, use_tool, ping). North is "up" on screen.
  */
 
 import type { GameSession } from "./session";
@@ -16,6 +16,8 @@ export const DIR_KEYS: Record<string, number> = {
   ArrowLeft: 4,
 };
 export const INTERACT_KEYS = new Set(["KeyE", "Space", "Enter"]);
+export const TOOL_KEYS = new Set(["KeyQ"]);
+export const PING_KEYS = new Set(["KeyF"]);
 export const PAUSE_KEYS = new Set(["Escape", "KeyP"]);
 
 /** Attaches listeners to window; returns a cleanup function. */
@@ -38,6 +40,13 @@ export function bindKeyboard(session: GameSession, onPauseToggle: () => void): (
     if (INTERACT_KEYS.has(e.code)) {
       e.preventDefault();
       if (!e.repeat) session.queueInteract();
+      return;
+    }
+    if (TOOL_KEYS.has(e.code) || PING_KEYS.has(e.code)) {
+      e.preventDefault();
+      if (e.repeat) return;
+      if (TOOL_KEYS.has(e.code)) session.queueTool();
+      else session.queuePing();
     }
   };
   const up = (e: KeyboardEvent) => {

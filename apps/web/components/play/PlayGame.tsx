@@ -6,7 +6,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { bindKeyboard } from "@/lib/game/input";
 import { AGENT_BRAIN, GameSession, dailySeed, randomTrainSeed, type Mode } from "@/lib/game/session";
 import { getConsent, RUNS_ENDPOINT, setConsent, uploadRun, type UploadStatus } from "@/lib/runs/consent";
-import { SPEC } from "@/lib/sim/sim";
+import { SPEC } from "@/lib/sim2/sim";
+import { TOOL_COLOR } from "@/lib/game/palette";
 
 const MarketScene = dynamic(() => import("./MarketScene"), {
   ssr: false,
@@ -23,7 +24,15 @@ interface Hud {
   agent: number;
   stunned: boolean;
   tick: number;
+  tool: number;
+  charges: number;
+  offer: number;
+  price: number;
+  nearFence: boolean;
 }
+
+const TOOL_NAME = SPEC.tools.names.map((n) => n[0].toUpperCase() + n.slice(1));
+const TOOL_HELP = ["", "feed a lantern up to 2 cells away", "lure Shades to this spot", "hide in a smoke cloud", "stop a lantern fading"];
 
 const AGENT_NAME: Record<Mode, string> = { race: "Tallow", coop: "Wick" };
 
@@ -45,6 +54,8 @@ function hint(tick: number, mode: Mode, touch: boolean): string | null {
     return mode === "race"
       ? "Tallow lights its own lanterns. Press E on a rival lantern to douse it."
       : "Wick lights lanterns with you. Shades steal the embers you carry.";
+  if (s < 26) return `The Fence (gold) sells tools for embers: stand next to it and ${e}. ${touch ? "Tap T" : "Press Q"} to use a tool.`;
+  if (s < 32) return `Snuff (violet) steals from lone Keepers. ${touch ? "Tap E" : "Press E"} next to Snuff to scare it and take its loot.`;
   return null;
 }
 
@@ -104,6 +115,7 @@ export default function PlayGame() {
     if (!session) return;
     const id = window.setInterval(() => {
       const me = session.sim.lighters[0];
+      const fence = session.sim.merchant;
       setHud({
         ticksLeft: SPEC.ticks_per_night - session.sim.tick,
         carry: me.carry,
@@ -111,6 +123,11 @@ export default function PlayGame() {
         agent: session.agentScore(),
         stunned: me.stun > 0,
         tick: session.sim.tick,
+        tool: me.tool,
+        charges: me.charges,
+        offer: fence ? fence.offer : 0,
+        price: fence ? fence.price : 0,
+        nearFence: fence !== null && Math.abs(fence.x - me.x) + Math.abs(fence.y - me.y) <= 1,
       });
       if (session.done) {
         window.clearInterval(id);
@@ -187,7 +204,25 @@ export default function PlayGame() {
               />
             ))}
             {hud.stunned && <span className="ml-2 text-kiln">Caught by a Shade</span>}
+            <span className="ml-3 text-paleeye/70">Tool</span>
+            {hud.tool > 0 ? (
+              <span title={TOOL_HELP[hud.tool]}>
+                <span className="inline-block h-3 w-3 rounded-sm align-middle" style={{ background: TOOL_COLOR[hud.tool] }} />{" "}
+                {TOOL_NAME[hud.tool]} ×{hud.charges}
+              </span>
+            ) : (
+              <span className="text-paleeye/40">none</span>
+            )}
           </div>
+          {hud.offer > 0 && (hud.nearFence || hud.tick < 30 * SPEC.tick_hz) && (
+            <div className="rounded-full bg-ink/70 px-4 py-1.5 text-xs text-paleeye/80">
+              The Fence sells{" "}
+              <span style={{ color: TOOL_COLOR[hud.offer] }}>{TOOL_NAME[hud.offer]}</span> ({TOOL_HELP[hud.offer]}) for{" "}
+              {hud.price} {hud.price === 1 ? "ember" : "embers"}
+              {hud.nearFence && hud.tool === 0 && (hud.carry >= hud.price ? " · press E to buy" : " · not enough embers")}
+              {hud.nearFence && hud.tool > 0 && " · you already hold a tool"}
+            </div>
+          )}
         </div>
       )}
 
@@ -225,13 +260,31 @@ export default function PlayGame() {
             <button aria-label="Pause" className="h-12 w-12 self-end rounded-full bg-ink/70" onClick={togglePause}>
               ❚❚
             </button>
-            <button
-              aria-label="Interact"
-              className="h-20 w-20 rounded-full bg-ember/80 font-semibold text-ink active:bg-ember"
-              onPointerDown={() => sessionRef.current?.queueInteract()}
-            >
-              E
-            </button>
+            <div className="flex items-end gap-2">
+              <div className="flex flex-col gap-2">
+                <button
+                  aria-label="Use tool"
+                  className="h-12 w-12 rounded-full bg-ink/70 text-sm font-semibold"
+                  onPointerDown={() => sessionRef.current?.queueTool()}
+                >
+                  T
+                </button>
+                <button
+                  aria-label="Ping"
+                  className="h-12 w-12 rounded-full bg-ink/70 text-sm font-semibold"
+                  onPointerDown={() => sessionRef.current?.queuePing()}
+                >
+                  !
+                </button>
+              </div>
+              <button
+                aria-label="Interact"
+                className="h-20 w-20 rounded-full bg-ember/80 font-semibold text-ink active:bg-ember"
+                onPointerDown={() => sessionRef.current?.queueInteract()}
+              >
+                E
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -241,7 +294,9 @@ export default function PlayGame() {
         <div className="absolute inset-0 flex items-center justify-center bg-ink/80 p-4">
           <div className="w-full max-w-md rounded-3xl border border-paleeye/15 bg-night p-6 shadow-2xl">
             <h1 className="font-display text-4xl lowercase">lanternfall</h1>
-            <p className="mt-1 text-sm text-paleeye/70">One night in the market. Keep your lanterns lit until dawn.</p>
+            <p className="mt-1 text-sm text-paleeye/70">
+              One night on Canal Walk. Keep your lanterns lit until dawn.
+            </p>
 
             <fieldset className="mt-6">
               <legend className="text-xs uppercase tracking-widest text-paleeye/60">Mode</legend>
@@ -304,7 +359,7 @@ export default function PlayGame() {
               Light the first lantern
             </button>
             <div className="mt-4 text-center text-xs text-paleeye/50">
-              WASD / arrows to move · E or Space to interact · Esc to pause ·{" "}
+              WASD / arrows to move · E or Space to interact · Q to use a tool · F to ping · Esc to pause ·{" "}
               <Link href="/" className="underline">
                 Back
               </Link>

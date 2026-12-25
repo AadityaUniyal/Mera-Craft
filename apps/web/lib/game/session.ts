@@ -1,17 +1,22 @@
 /**
- * GameSession: runs the shared sim at a fixed 5 Hz tick for real-time play.
+ * GameSession: runs sim v2 at a fixed 5 Hz tick for real-time play.
  * The renderer reads `alpha` and the previous/current snapshots to interpolate
  * between ticks, so the game looks smooth while the rules stay identical to training.
+ *
+ * Week 6.1: one district (PLAY_LAYOUT). The human is lighter 0; every other unit
+ * (the rival or partner lighter, Shades, thief, merchant) uses the scripted cast,
+ * exactly as `Cast(sim, seed)` does in training/lanternfall/v2.
  */
 
-import { ScriptedBrain, type Brain } from "../sim/brains";
-import { ACT_INTERACT, ACT_STAY, SPEC, Sim } from "../sim/sim";
+import { Cast } from "../sim2/brains";
+import { ACT_INTERACT, ACT_PING, ACT_STAY, ACT_TOOL, SPEC, type Sim } from "../sim2/sim";
 import { buildRunRecord, type RunRecord } from "../runs/record";
+import { newPlaySim, type Mode } from "./play";
+
+export { PLAY_LAYOUT, newPlaySim, type Mode } from "./play";
 
 export const TICK_MS = 1000 / SPEC.tick_hz;
 const MAX_CATCHUP_TICKS = 5;
-
-export type Mode = "race" | "coop";
 
 export interface Pos {
   x: number;
@@ -20,24 +25,30 @@ export interface Pos {
 export interface Snapshot {
   lighters: Pos[];
   shades: Pos[];
+  thief: Pos | null;
+  merchant: Pos | null;
 }
 
-/** The agent brain currently shipped in the game. Week 2: scripted baseline only (no trained model yet). */
-export const AGENT_BRAIN = { id: "scripted@1", label: "Scripted baseline", learned: false } as const;
+/** The agent brain currently shipped in the game: the scripted baseline (trained brains arrive in Phase 6.2). */
+export const AGENT_BRAIN = { id: "scripted-v2@1", label: "Scripted baseline", learned: false } as const;
 
+const pos = (u: { x: number; y: number } | null): Pos | null => (u ? { x: u.x, y: u.y } : null);
 const snapshot = (sim: Sim): Snapshot => ({
   lighters: sim.lighters.map((l) => ({ x: l.x, y: l.y })),
   shades: sim.shades.map((s) => ({ x: s.x, y: s.y })),
+  thief: pos(sim.thief),
+  merchant: pos(sim.merchant),
 });
 
 export class GameSession {
   readonly sim: Sim;
   readonly mode: Mode;
   readonly seed: number;
-  private readonly agent: Brain;
+  private readonly cast: Cast;
   private acc = 0;
   private heldDirs: number[] = []; // most recent last; values 1..4
-  private interactQueued = false;
+  /** One-shot action (interact, tool or ping) for the next tick. */
+  private queued = 0;
   /** Last direction pressed since the previous tick, so a tap shorter than a tick still moves. */
   private tapped = 0;
   readonly humanActions: number[] = [];
@@ -47,13 +58,13 @@ export class GameSession {
   paused = false;
   /** Increases every tick; lets UI subscribers know something changed. */
   version = 0;
-  lastEvents: { type: string; lighter: number; tick: number }[] = [];
+  lastEvents: { type: string; tick: number; lighter?: number }[] = [];
 
   constructor(seed: number, mode: Mode) {
     this.seed = seed;
     this.mode = mode;
-    this.sim = new Sim(seed, mode === "coop");
-    this.agent = new ScriptedBrain(seed, 1);
+    this.sim = newPlaySim(seed, mode);
+    this.cast = new Cast(this.sim, seed);
     this.prev = snapshot(this.sim);
   }
 
@@ -77,19 +88,28 @@ export class GameSession {
   }
 
   queueInteract(): void {
-    this.interactQueued = true;
+    this.queued = ACT_INTERACT;
+  }
+
+  queueTool(): void {
+    this.queued = ACT_TOOL;
+  }
+
+  queuePing(): void {
+    this.queued = ACT_PING;
   }
 
   /**
-   * The human's action for the next tick: a queued interact wins, then the most recent
-   * held direction, then a direction tapped and released since the last tick.
+   * The human's action for the next tick: a queued one-shot action wins, then the most
+   * recent held direction, then a direction tapped and released since the last tick.
    */
   private nextHumanAction(): number {
     const tapped = this.tapped;
     this.tapped = 0;
-    if (this.interactQueued) {
-      this.interactQueued = false;
-      return ACT_INTERACT;
+    if (this.queued) {
+      const a = this.queued;
+      this.queued = 0;
+      return a;
     }
     if (this.heldDirs.length) return this.heldDirs[this.heldDirs.length - 1];
     return tapped || ACT_STAY;
@@ -99,12 +119,12 @@ export class GameSession {
   tick(humanAction: number): void {
     if (this.sim.done) return;
     this.prev = snapshot(this.sim);
-    const agentAction = this.agent.act(this.sim, 1);
-    const res = this.sim.step([humanAction, agentAction]);
+    const a = this.cast.actions(this.sim, new Map([[0, humanAction]]));
+    const res = this.sim.step(a.lighters, a.shades, a.thief, a.merchant);
     this.humanActions.push(humanAction);
-    this.agentActions.push(agentAction);
+    this.agentActions.push(a.lighters[1]);
     const t = this.sim.tick;
-    this.lastEvents = res.events.map((e) => ({ type: e.type, lighter: e.lighter, tick: t }));
+    this.lastEvents = res.events.map((e) => ({ type: e.type, tick: t, lighter: "lighter" in e ? e.lighter : undefined }));
     this.version++;
   }
 
