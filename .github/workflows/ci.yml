@@ -36,6 +36,8 @@ jobs:
         run: python training/scripts/make_golden_v2.py --check
       - name: Sim v2 play golden files match the Python reference
         run: python training/scripts/make_golden_play_v2.py --check
+      - name: Shipped web models match their manifest
+        run: python training/scripts/export_web_models.py --check
       - name: Policy golden files match PyTorch
         run: python training/scripts/make_golden_policy.py --check
 

@@ -1,0 +1,27 @@
+{
+  "format": "lanternfall-models",
+  "version": 1,
+  "brains": [
+    {
+      "id": "tallow-ppo@2c6908d7",
+      "character": "tallow",
+      "role": "lighter",
+      "mode": "race",
+      "lighter": 1,
+      "file": "tallow-ppo.json",
+      "bytes": 1666268,
+      "sha256": "2c6908d701600cbd0e352d8cd09449ddabe883e5be7e36c5248dddedadade883",
+      "n_actions": 8,
+      "greedy": true,
+      "source": "training/runs/tallow/ppo_seed1/best.json",
+      "selection": "median run by test diff IQM (eval/results.json aggregate.median_run_by_diff_iqm)",
+      "trained_steps": 600960,
+      "test": {
+        "split": "test",
+        "nights": 1000,
+        "win_rate": 0.67,
+        "results_commit": "727d6c22b5466841f99b6652e39e623a40a5af06"
+      }
+    }
+  ]
+}

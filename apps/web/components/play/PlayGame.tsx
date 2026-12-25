@@ -4,7 +4,9 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { bindKeyboard } from "@/lib/game/input";
-import { AGENT_BRAIN, GameSession, dailySeed, randomTrainSeed, type Mode } from "@/lib/game/session";
+import { MANIFEST_BRAINS, SCRIPTED_BRAIN, type AgentBrain } from "@/lib/game/agents";
+import { loadShippedBrain } from "@/lib/game/loadBrain";
+import { GameSession, dailySeed, randomTrainSeed, type Mode } from "@/lib/game/session";
 import { getConsent, RUNS_ENDPOINT, setConsent, uploadRun, type UploadStatus } from "@/lib/runs/consent";
 import { SPEC } from "@/lib/sim2/sim";
 import { TOOL_COLOR } from "@/lib/game/palette";
@@ -35,6 +37,24 @@ const TOOL_NAME = SPEC.tools.names.map((n) => n[0].toUpperCase() + n.slice(1));
 const TOOL_HELP = ["", "feed a lantern up to 2 cells away", "lure Shades to this spot", "hide in a smoke cloud", "stop a lantern fading"];
 
 const AGENT_NAME: Record<Mode, string> = { race: "Tallow", coop: "Wick" };
+const TALLOW_ENTRY = MANIFEST_BRAINS.find((b) => b.character === "tallow");
+
+type BrainState = { status: "loading" } | { status: "ready"; brain: AgentBrain } | { status: "failed"; error: string };
+
+function brainBadge(session: GameSession, tallow: BrainState): { text: string; title: string } {
+  const name = AGENT_NAME[session.mode];
+  if (session.brain.learned && TALLOW_ENTRY) {
+    const pct = Math.round(TALLOW_ENTRY.test.win_rate * 100);
+    return {
+      text: `${name}: trained brain (BC + PPO)`,
+      title: `${TALLOW_ENTRY.id}, the median of 5 training runs. It beat a scripted Keeper on ${pct}% of ${TALLOW_ENTRY.test.nights.toLocaleString("en")} test nights; see /lab.`,
+    };
+  }
+  if (session.mode === "race" && tallow.status === "failed") {
+    return { text: `${name}: scripted baseline · trained brain failed to load`, title: tallow.error };
+  }
+  return { text: `${name}: ${SCRIPTED_BRAIN.label} · not trained yet`, title: "The agent in this mode is a hand-written baseline, not a trained model." };
+}
 
 function readUrlSeed(): number | null {
   if (typeof window === "undefined") return null;
@@ -70,6 +90,7 @@ export default function PlayGame() {
   const [upload, setUpload] = useState<UploadStatus | null>(null);
   const [gameKey, setGameKey] = useState(0);
   const [touch, setTouch] = useState(false);
+  const [tallow, setTallow] = useState<BrainState>({ status: "loading" });
   const sessionRef = useRef<GameSession | null>(null);
 
   useEffect(() => {
@@ -78,11 +99,20 @@ export default function PlayGame() {
     if (s !== null) setMapChoice("url");
     setShare(getConsent());
     setTouch(window.matchMedia("(pointer: coarse)").matches);
+    let live = true;
+    loadShippedBrain("tallow", "Tallow")
+      .then((brain) => live && setTallow({ status: "ready", brain }))
+      .catch((e: unknown) => live && setTallow({ status: "failed", error: e instanceof Error ? e.message : String(e) }));
+    return () => {
+      live = false;
+    };
   }, []);
 
   const start = useCallback(
     (seed: number, m: Mode) => {
-      const s = new GameSession(seed, m);
+      // Tallow's trained brain is a rival; co-op Wick stays scripted until Wick is trained (Week 9).
+      const brain = m === "race" && tallow.status === "ready" ? tallow.brain : SCRIPTED_BRAIN;
+      const s = new GameSession(seed, m, brain);
       sessionRef.current = s;
       if (process.env.NODE_ENV !== "production") (window as unknown as { __lf?: GameSession }).__lf = s; // dev-only debugging handle
       setSession(s);
@@ -90,7 +120,7 @@ export default function PlayGame() {
       setGameKey((k) => k + 1);
       setPhase("playing");
     },
-    [],
+    [tallow],
   );
 
   const seedFor = (choice: MapChoice): number =>
@@ -183,10 +213,12 @@ export default function PlayGame() {
           </div>
           <div className="w-full sm:w-auto">
             <span
-              className="rounded-full border border-paleeye/30 bg-ink/70 px-3 py-1 text-[11px] uppercase tracking-widest text-paleeye/80"
-              title="The agent in this build is a hand-written baseline, not a trained model."
+              className={`rounded-full border bg-ink/70 px-3 py-1 text-[11px] uppercase tracking-widest ${
+                session.brain.learned ? "border-tallow/50 text-tallow" : "border-paleeye/30 text-paleeye/80"
+              }`}
+              title={brainBadge(session, tallow).title}
             >
-              {AGENT_NAME[session.mode]}: {AGENT_BRAIN.label} · not trained yet
+              {brainBadge(session, tallow).text}
             </span>
           </div>
         </div>
@@ -303,7 +335,7 @@ export default function PlayGame() {
               <div className="mt-2 grid grid-cols-2 gap-2">
                 {(
                   [
-                    ["race", "Race the Moth", "You vs Tallow: most lit lanterns at dawn wins."],
+                    ["race", "Race the Moth", "You vs Tallow, a trained brain: most lit lanterns at dawn wins."],
                     ["coop", "Lamplighters", "You and Wick share one score against the Shades."],
                   ] as const
                 ).map(([m, title, desc]) => (
@@ -352,9 +384,18 @@ export default function PlayGame() {
               </span>
             </label>
 
+            {mode === "race" && (
+              <div className="mt-4 text-xs text-paleeye/60" aria-live="polite">
+                {tallow.status === "loading" && "Loading Tallow's trained brain…"}
+                {tallow.status === "ready" && "Tallow's trained brain is loaded (checked against its sha256)."}
+                {tallow.status === "failed" && "Tallow's trained brain did not load, so this night uses the scripted baseline."}
+              </div>
+            )}
+
             <button
+              disabled={mode === "race" && tallow.status === "loading"}
               onClick={() => start(seedFor(mapChoice), mode)}
-              className="mt-6 w-full rounded-full bg-ember py-3 font-semibold text-ink hover:brightness-110"
+              className="mt-4 w-full rounded-full bg-ember py-3 font-semibold text-ink hover:brightness-110 disabled:opacity-50"
             >
               Light the first lantern
             </button>

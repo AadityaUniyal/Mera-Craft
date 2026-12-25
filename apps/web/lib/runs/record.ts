@@ -7,11 +7,13 @@
  * Versions (old records stay valid, and they are never mixed, because `v` and `spec` are stored):
  * - v1: sim v1 (24×24 market), actions "0".."5", agent "scripted@1" or "random@1".
  * - v2: sim v2, one district of type PLAY_LAYOUT ("canal"), actions "0".."7"
- *   (stay, N, S, E, W, interact, use tool, ping), agent "scripted-v2@1".
+ *   (stay, N, S, E, W, interact, use tool, ping), agent "scripted-v2@1" or a shipped
+ *   trained brain named in public/models/manifest.json (e.g. "tallow-ppo@2c6908d7").
  */
 
 import { ScriptedBrain, RandomBrain, type Brain } from "../sim/brains";
 import { N_ACTIONS as N_ACTIONS_V1, SPEC as SPEC_V1, Sim as SimV1 } from "../sim/sim";
+import { KNOWN_V2_BRAINS, SCRIPTED_BRAIN, type AgentBrain } from "../game/agents";
 import { Cast } from "../sim2/brains";
 import { N_LIGHTER_ACTIONS, SPEC as SPEC_V2 } from "../sim2/sim";
 import { newPlaySim } from "../game/play";
@@ -49,7 +51,7 @@ const RULES: Record<number, VersionRules> = {
     spec: SPEC_V2.version,
     ticks: SPEC_V2.ticks_per_night,
     actions: new RegExp(`^[0-${N_LIGHTER_ACTIONS - 1}]*$`),
-    brains: new Set(["scripted-v2@1"]),
+    brains: new Set(KNOWN_V2_BRAINS),
   },
 };
 
@@ -128,12 +130,16 @@ function replayV1(run: RunRecord): Replay {
   return checkScores(run, sim.teamScore(sim.lighters[0].team), sim.teamScore(sim.lighters[1].team));
 }
 
-function replayV2(run: RunRecord): Replay {
-  if (run.agentBrain !== "scripted-v2@1") return { ok: false, error: `no brain for ${run.agentBrain}` };
+function replayV2(run: RunRecord, brains: ReplayOptions["brains"]): Replay {
+  const brain = run.agentBrain === SCRIPTED_BRAIN.id ? SCRIPTED_BRAIN : brains?.(run.agentBrain);
+  if (!brain || brain.id !== run.agentBrain) return { ok: false, error: `no brain for ${run.agentBrain}` };
   const sim = newPlaySim(run.seed, run.mode);
   const cast = new Cast(sim, run.seed);
   for (let t = 0; t < run.human.length; t++) {
-    const a = cast.actions(sim, new Map([[0, Number(run.human[t])]]));
+    const over = new Map([[0, Number(run.human[t])]]);
+    const agent = brain.act(sim);
+    if (agent !== null) over.set(1, agent);
+    const a = cast.actions(sim, over);
     if (a.lighters[1] !== Number(run.agent[t])) return { ok: false, error: `agent action differs at tick ${t}` };
     sim.step(a.lighters, a.shades, a.thief, a.merchant);
   }
@@ -146,13 +152,18 @@ function checkScores(run: RunRecord, human: number, agent: number): Replay {
   return { ok: true };
 }
 
+export interface ReplayOptions {
+  /** Builds a trained brain by id (it needs the weights, so the caller loads them). */
+  brains?: (id: string) => AgentBrain | undefined;
+}
+
 /**
  * Full verification by re-simulation: the recorded human actions are replayed,
  * the agent brain must choose exactly the recorded agent actions, and the final
  * scores must match. Used by the offline data pipeline and tests, not the Worker.
  */
-export function replayRunRecord(run: RunRecord): Replay {
+export function replayRunRecord(run: RunRecord, opts: ReplayOptions = {}): Replay {
   if (run.v === 1) return replayV1(run);
-  if (run.v === 2) return replayV2(run);
+  if (run.v === 2) return replayV2(run, opts.brains);
   return { ok: false, error: "unsupported record version" };
 }

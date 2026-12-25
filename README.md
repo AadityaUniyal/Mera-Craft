@@ -2,7 +2,7 @@
 
 **A 1–4 player browser game where every AI character, from villains to your partner, is trained, not scripted.**
 
-> 🚧 **In development: Week 4 of 14 done.** A grey-box night is playable at `/play`; the AI in it is still the hand-written scripted baseline. Tallow's first trained brain (behaviour cloning, then PPO) beats a scripted Keeper on 67% of 1,000 unseen test maps but is still slightly behind the hand-written brain and ignores tools; see [`docs/TRAINING.md`](docs/TRAINING.md). It is not in `/play` yet.
+> 🚧 **In development: Week 4 of 14 done.** A grey-box night on one Canal Walk district is playable at `/play`. In *Race the Moth* you play against Tallow's trained brain (behaviour cloning, then PPO; the median of 5 runs), which beats a scripted Keeper on 67% of 1,000 unseen test maps but is still slightly behind the hand-written brain and ignores tools; see [`docs/TRAINING.md`](docs/TRAINING.md) and `/lab`. Every other character in `/play` (Wick, the Shades, Snuff, the Fence) is still the hand-written scripted baseline.
 
 Lanternfall is a browser game and, underneath, an end-to-end machine-learning project. Each dusk a drowned market rises from the flooded city of Vell, held up by its lanterns. You and up to three friends are Keepers who carry embers through canals, rooftops and alleys to keep it lit until dawn. Every other character is an AI with its own role and its own way of being trained:
 

@@ -3,14 +3,16 @@
  * The renderer reads `alpha` and the previous/current snapshots to interpolate
  * between ticks, so the game looks smooth while the rules stay identical to training.
  *
- * Week 6.1: one district (PLAY_LAYOUT). The human is lighter 0; every other unit
- * (the rival or partner lighter, Shades, thief, merchant) uses the scripted cast,
- * exactly as `Cast(sim, seed)` does in training/lanternfall/v2.
+ * One district (PLAY_LAYOUT). The human is lighter 0. Lighter 1 is controlled by an
+ * AgentBrain (lib/game/agents.ts): the trained Tallow in race mode when its weights
+ * loaded, otherwise the scripted baseline. Every other unit (Shades, thief, merchant)
+ * uses the scripted cast, exactly as `Cast(sim, seed)` does in training/lanternfall/v2.
  */
 
 import { Cast } from "../sim2/brains";
 import { ACT_INTERACT, ACT_PING, ACT_STAY, ACT_TOOL, SPEC, type Sim } from "../sim2/sim";
 import { buildRunRecord, type RunRecord } from "../runs/record";
+import { SCRIPTED_BRAIN, type AgentBrain } from "./agents";
 import { newPlaySim, type Mode } from "./play";
 
 export { PLAY_LAYOUT, newPlaySim, type Mode } from "./play";
@@ -29,9 +31,6 @@ export interface Snapshot {
   merchant: Pos | null;
 }
 
-/** The agent brain currently shipped in the game: the scripted baseline (trained brains arrive in Phase 6.2). */
-export const AGENT_BRAIN = { id: "scripted-v2@1", label: "Scripted baseline", learned: false } as const;
-
 const pos = (u: { x: number; y: number } | null): Pos | null => (u ? { x: u.x, y: u.y } : null);
 const snapshot = (sim: Sim): Snapshot => ({
   lighters: sim.lighters.map((l) => ({ x: l.x, y: l.y })),
@@ -44,6 +43,7 @@ export class GameSession {
   readonly sim: Sim;
   readonly mode: Mode;
   readonly seed: number;
+  readonly brain: AgentBrain;
   private readonly cast: Cast;
   private acc = 0;
   private heldDirs: number[] = []; // most recent last; values 1..4
@@ -60,9 +60,10 @@ export class GameSession {
   version = 0;
   lastEvents: { type: string; tick: number; lighter?: number }[] = [];
 
-  constructor(seed: number, mode: Mode) {
+  constructor(seed: number, mode: Mode, brain: AgentBrain = SCRIPTED_BRAIN) {
     this.seed = seed;
     this.mode = mode;
+    this.brain = brain;
     this.sim = newPlaySim(seed, mode);
     this.cast = new Cast(this.sim, seed);
     this.prev = snapshot(this.sim);
@@ -119,7 +120,10 @@ export class GameSession {
   tick(humanAction: number): void {
     if (this.sim.done) return;
     this.prev = snapshot(this.sim);
-    const a = this.cast.actions(this.sim, new Map([[0, humanAction]]));
+    const over = new Map([[0, humanAction]]);
+    const agent = this.brain.act(this.sim);
+    if (agent !== null) over.set(1, agent);
+    const a = this.cast.actions(this.sim, over);
     const res = this.sim.step(a.lighters, a.shades, a.thief, a.merchant);
     this.humanActions.push(humanAction);
     this.agentActions.push(a.lighters[1]);
@@ -151,7 +155,7 @@ export class GameSession {
     return buildRunRecord({
       seed: this.seed,
       mode: this.mode,
-      agentBrain: AGENT_BRAIN.id,
+      agentBrain: this.brain.id,
       humanActions: this.humanActions,
       agentActions: this.agentActions,
       humanScore: this.humanScore(),
