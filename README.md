@@ -25,6 +25,7 @@ Every AI number shown in the game will come from a live forward pass or from a p
 ## Plan
 
 The full design (world, modes, training categories, evaluation protocol, ₹0 stack, milestones) is in [`GAME_PLAN.md`](GAME_PLAN.md).
+Each week is broken into small, separately committed phases in [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
 | Week | Milestone |
 |---|---|
