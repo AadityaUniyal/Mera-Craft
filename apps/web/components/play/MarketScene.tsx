@@ -592,7 +592,12 @@ function CameraRig({ size: boardSize }: { size: number }) {
 export default function MarketScene({ session }: { session: GameSession }) {
   const agentColor = session.mode === "coop" ? C.wick : C.tallow;
   return (
-    <Canvas camera={{ fov: 40 }} dpr={[1, 2]} fallback={<div className="h-full w-full bg-night" />}>
+    <Canvas
+      camera={{ fov: 40 }}
+      dpr={[1, 2]}
+      gl={{ toneMapping: THREE.NeutralToneMapping }}
+      fallback={<div className="h-full w-full bg-night" />}
+    >
       <color attach="background" args={[C.night]} />
       <fog attach="fog" args={[C.night, 40, 90]} />
       <hemisphereLight args={["#E58FA0", "#2b2742", 1.1]} />
