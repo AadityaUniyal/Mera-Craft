@@ -1,9 +1,10 @@
 "use client";
 
 /**
- * The Canal Walk kit (art/blender/build_canal_kit.py -> gltf-transform meshopt) in the game.
- * One InstancedMesh per piece, so the whole static district costs one draw call per piece kind.
- * If the file fails to load, useKit returns null and /play keeps its grey-box shapes.
+ * Blender-built models in the game: the Canal Walk kit (art/blender/build_canal_kit.py) and the
+ * characters (art/blender/build_characters.py), both run through gltf-transform meshopt.
+ * The kit is drawn with one InstancedMesh per piece, so the static district costs one draw call
+ * per piece kind. If a file fails to load, its hook returns null and /play keeps grey-box shapes.
  */
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -16,12 +17,29 @@ import type { World } from "@/lib/sim2/sim";
 type KitWorld = Pick<World, "size" | "grid" | "height" | "lanterns" | "carts">;
 
 export const KIT_URL = "/models/kit/canal_walk.glb";
+export const CHARACTERS_URL = "/models/characters/characters.glb";
+
+/** Part names in characters.glb (art/blender/build_characters.py). */
+export const CHARACTER_PARTS = [
+  "keeper",
+  "keeper_bulb",
+  "wick",
+  "wick_flame",
+  "tallow",
+  "tallow_wing",
+  "shade",
+  "shade_eyes",
+  "snuff",
+  "fence",
+] as const;
+export type CharacterPart = (typeof CHARACTER_PARTS)[number];
 
 export interface KitPart {
   geometry: THREE.BufferGeometry;
   material: THREE.Material;
 }
 export type Kit = Record<KitPiece, KitPart>;
+export type Characters = Record<CharacterPart, KitPart>;
 
 /** Quantized attributes (KHR_mesh_quantization) -> plain floats with the node transform baked in. */
 function bake(mesh: THREE.Mesh): THREE.BufferGeometry {
@@ -39,45 +57,52 @@ function bake(mesh: THREE.Mesh): THREE.BufferGeometry {
   return g;
 }
 
-let pending: Promise<Kit> | null = null;
+const pending = new Map<string, Promise<Record<string, KitPart>>>();
 
-export function loadKit(url = KIT_URL): Promise<Kit> {
-  if (pending) return pending;
-  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  pending = loader.loadAsync(url).then((gltf) => {
-    const parts: Partial<Kit> = {};
-    gltf.scene.traverse((o) => {
-      const mesh = o as THREE.Mesh;
-      if (!mesh.isMesh || !(KIT_PIECES as readonly string[]).includes(mesh.name)) return;
-      const material = mesh.material as THREE.MeshStandardMaterial;
-      if (material.map) material.map.colorSpace = THREE.SRGBColorSpace;
-      parts[mesh.name as KitPiece] = { geometry: bake(mesh), material };
+/** Load a Blender-built GLB once per URL and return its named parts; rejects if any is missing. */
+export function loadParts<N extends string>(url: string, names: readonly N[]): Promise<Record<N, KitPart>> {
+  let p = pending.get(url);
+  if (!p) {
+    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+    p = loader.loadAsync(url).then((gltf) => {
+      const parts: Record<string, KitPart> = {};
+      gltf.scene.traverse((o) => {
+        const mesh = o as THREE.Mesh;
+        if (!mesh.isMesh) return;
+        const material = mesh.material as THREE.MeshStandardMaterial;
+        if (material.map) material.map.colorSpace = THREE.SRGBColorSpace;
+        parts[mesh.name] = { geometry: bake(mesh), material };
+      });
+      return parts;
     });
-    const missing = KIT_PIECES.filter((p) => !parts[p]);
-    if (missing.length) throw new Error(`kit is missing ${missing.join(", ")}`);
-    return parts as Kit;
+    p.catch(() => pending.delete(url));
+    pending.set(url, p);
+  }
+  return p.then((parts) => {
+    const missing = names.filter((n) => !parts[n]);
+    if (missing.length) throw new Error(`${url} is missing ${missing.join(", ")}`);
+    return parts as Record<N, KitPart>;
   });
-  pending.catch(() => {
-    pending = null;
-  });
-  return pending;
 }
 
-/** The kit once it has loaded, null before then or if loading failed. */
-export function useKit(): Kit | null {
-  const [kit, setKit] = useState<Kit | null>(null);
+/** The parts once loaded; null before then or if loading failed (callers keep grey-box shapes). */
+export function useParts<N extends string>(url: string, names: readonly N[]): Record<N, KitPart> | null {
+  const [parts, setParts] = useState<Record<N, KitPart> | null>(null);
   useEffect(() => {
     let live = true;
-    loadKit().then(
-      (k) => live && setKit(k),
-      (e) => console.warn("Canal Walk kit failed to load; keeping grey-box shapes.", e),
+    loadParts(url, names).then(
+      (k) => live && setParts(k),
+      (e) => console.warn(`${url} failed to load; keeping grey-box shapes.`, e),
     );
     return () => {
       live = false;
     };
-  }, []);
-  return kit;
+  }, [url, names]);
+  return parts;
 }
+
+export const useKit = (): Kit | null => useParts(KIT_URL, KIT_PIECES);
+export const useCharacters = (): Characters | null => useParts(CHARACTERS_URL, CHARACTER_PARTS);
 
 const ROOF_Y = 0.9;
 

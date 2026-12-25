@@ -17,160 +17,11 @@ helper V() converts to Blender's Z-up frame, and the glTF exporter converts back
 
 from __future__ import annotations
 
-import json
-import math
+import os
 import sys
 
-import bmesh
-import bpy
-
-# ---- palette -------------------------------------------------------------------------
-# Row name -> sRGB hex. Floors use the grey-box tile colours; the rest come from GAME_PLAN §6.1.
-ROWS = {
-    "stone": "#4a4468",
-    "stone_alt": "#433d5f",
-    "stone_lip": "#5b4f7a",
-    "wood": "#8a6248",
-    "wood_dark": "#3b2a1e",
-    "cart_wood": "#b07a52",
-    "moss": "#5A8F6A",
-    "haze": "#E58FA0",
-    "iron": "#2b2742",
-    "teal": "#1F5C63",
-    "ember": "#FFB347",
-    "cream": "#efe3c8",
-}
-ROW_NAMES = list(ROWS)
-TEX_W = 64
-ROW_H = 4  # pixels per row, so bilinear filtering never bleeds into the next row
-RAMP = (0.55, 1.1)  # brightness at the bottom and top of a piece
-
-
-def hex_rgb(h: str):
-    n = int(h[1:], 16)
-    return ((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255
-
-
-def make_palette_image():
-    h = ROW_H * len(ROW_NAMES)
-    img = bpy.data.images.new("palette", width=TEX_W, height=h, alpha=False)
-    img.colorspace_settings.name = "sRGB"
-    px = [0.0] * (TEX_W * h * 4)
-    for r, name in enumerate(ROW_NAMES):
-        base = hex_rgb(ROWS[name])
-        for yy in range(ROW_H):
-            y = r * ROW_H + yy
-            for x in range(TEX_W):
-                k = RAMP[0] + (RAMP[1] - RAMP[0]) * x / (TEX_W - 1)
-                i = (y * TEX_W + x) * 4
-                px[i : i + 4] = [min(1.0, c * k) for c in base] + [1.0]
-    img.pixels[:] = px
-    img.pack()
-    return img
-
-
-def make_materials(img):
-    pal = bpy.data.materials.new("Palette")
-    pal.use_nodes = True
-    nt = pal.node_tree
-    bsdf = nt.nodes["Principled BSDF"]
-    tex = nt.nodes.new("ShaderNodeTexImage")
-    tex.image = img
-    tex.interpolation = "Linear"
-    nt.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
-    bsdf.inputs["Roughness"].default_value = 0.85
-    bsdf.inputs["Metallic"].default_value = 0.0
-
-    glow = bpy.data.materials.new("Glow")
-    glow.use_nodes = True
-    g = glow.node_tree.nodes["Principled BSDF"]
-    g.inputs["Base Color"].default_value = (1, 1, 1, 1)
-    emission = g.inputs.get("Emission Color") or g.inputs.get("Emission")
-    emission.default_value = (1, 1, 1, 1)
-    g.inputs["Emission Strength"].default_value = 1.0
-    return pal, glow
-
-
-# ---- geometry helpers ------------------------------------------------------------------
-def V(x: float, y: float, z: float):
-    """Game coordinates (y up, z south) -> Blender (z up, -y south)."""
-    return (x, -z, y)
-
-
-class Piece:
-    def __init__(self, name: str):
-        self.name = name
-        self.bm = bmesh.new()
-        self.uv = self.bm.loops.layers.uv.new("UVMap")
-        self.faces_row: list = []  # (face, row index)
-        self.glow_faces: list = []
-
-    def box(self, x0, y0, z0, x1, y1, z1, row: str, glow: bool = False):
-        corners = [V(x, y, z) for y in (y0, y1) for z in (z0, z1) for x in (x0, x1)]
-        vs = [self.bm.verts.new(c) for c in corners]
-        # index = yi*4 + zi*2 + xi
-        quads = [
-            (0, 1, 3, 2),  # bottom
-            (4, 6, 7, 5),  # top
-            (0, 4, 5, 1),  # north (z0)
-            (2, 3, 7, 6),  # south (z1)
-            (0, 2, 6, 4),  # west (x0)
-            (1, 5, 7, 3),  # east (x1)
-        ]
-        for q in quads:
-            f = self.bm.faces.new([vs[i] for i in q])
-            (self.glow_faces if glow else self.faces_row).append((f, ROW_NAMES.index(row)))
-
-    def cylinder(self, x, z, y0, y1, r, row: str, sides: int = 8, axis: str = "y", glow: bool = False):
-        """A low-poly prism. axis 'y': stands up at (x, z) from y0 to y1.
-        axis 'z': lies north-south (a wheel and its axle), centred at (x, height=z) from z=y0 to z=y1."""
-        ring0, ring1 = [], []
-        for k in range(sides):
-            a = 2 * math.pi * k / sides
-            ca, sa = math.cos(a) * r, math.sin(a) * r
-            if axis == "y":
-                p0, p1 = (x + ca, y0, z + sa), (x + ca, y1, z + sa)
-            else:  # axis 'z': the ring lies in the x-y plane
-                p0, p1 = (x + ca, z + sa, y0), (x + ca, z + sa, y1)
-            ring0.append(self.bm.verts.new(V(*p0)))
-            ring1.append(self.bm.verts.new(V(*p1)))
-        bucket = self.glow_faces if glow else self.faces_row
-        ri = ROW_NAMES.index(row)
-        for k in range(sides):
-            j = (k + 1) % sides
-            bucket.append((self.bm.faces.new([ring0[k], ring0[j], ring1[j], ring1[k]]), ri))
-        bucket.append((self.bm.faces.new(list(reversed(ring0))), ri))
-        bucket.append((self.bm.faces.new(ring1), ri))
-
-    def finish(self, pal, glow):
-        bm = self.bm
-        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-        zs = [v.co.z for v in bm.verts]
-        lo, hi = min(zs), max(zs)
-        span = max(hi - lo, 1e-6)
-        n_rows = len(ROW_NAMES)
-        for f, row in self.faces_row:
-            f.material_index = 0
-            # Blender's pixel buffer and its UV v both start at the bottom, so row r sits at v = (r + 0.5) / n.
-            v_coord = (row * ROW_H + ROW_H / 2) / (n_rows * ROW_H)
-            for loop in f.loops:
-                u = (loop.vert.co.z - lo) / span
-                loop[self.uv].uv = (0.02 + 0.96 * u, v_coord)
-        for f, _ in self.glow_faces:
-            f.material_index = 1
-            for loop in f.loops:
-                loop[self.uv].uv = (0.5, 0.5)
-        mesh = bpy.data.meshes.new(self.name)
-        bm.to_mesh(mesh)
-        bm.free()
-        mesh.materials.append(pal)
-        mesh.materials.append(glow)
-        for p in mesh.polygons:
-            p.use_smooth = False
-        obj = bpy.data.objects.new(self.name, mesh)
-        bpy.context.scene.collection.objects.link(obj)
-        return obj
-
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from kitlib import Piece, build_and_export  # noqa: E402
 
 # ---- the kit -----------------------------------------------------------------------------
 def floor_a():
@@ -292,30 +143,7 @@ PIECES = [floor_a, floor_b, canal_lip, bridge, stall, lantern_post, lantern_bulb
 
 
 def main() -> None:
-    argv = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
-    if len(argv) != 2:
-        raise SystemExit("usage: blender --background --factory-startup --python build_canal_kit.py -- <out.glb> <stats.json>")
-    out_glb, out_stats = argv
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    img = make_palette_image()
-    pal, glow = make_materials(img)
-    stats = {"blender": bpy.app.version_string, "pieces": {}}
-    for build in PIECES:
-        obj = build().finish(pal, glow)
-        tris = sum(len(p.vertices) - 2 for p in obj.data.polygons)
-        stats["pieces"][obj.name] = {"triangles": tris, "vertices": len(obj.data.vertices)}
-    bpy.ops.export_scene.gltf(
-        filepath=out_glb,
-        export_format="GLB",
-        export_yup=True,
-        export_apply=True,
-        export_materials="EXPORT",
-    )
-    stats["palette_rows"] = ROW_NAMES
-    with open(out_stats, "w", encoding="utf-8", newline="\n") as f:
-        json.dump(stats, f, indent=2)
-        f.write("\n")
-    print("kit:", ", ".join(f"{k} {v['triangles']}" for k, v in stats["pieces"].items()))
+    build_and_export(PIECES, "build_canal_kit.py", "kit")
 
 
 main()

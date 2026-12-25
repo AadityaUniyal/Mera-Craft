@@ -1,4 +1,4 @@
-"""Measure the Canal Walk kit GLB files and write the numbers the site and docs use.
+"""Measure a Blender-built GLB (the Canal Walk kit or the characters) and write the numbers the site and docs use.
 
     python art/measure_kit.py <blender_stats.json> <raw.glb> <optimised.glb> <out.json>
 
@@ -56,7 +56,7 @@ def main() -> None:
         if measured[name]["triangles"] != b["triangles"]:
             raise SystemExit(f"{name}: {measured[name]['triangles']} triangles in the GLB, {b['triangles']} in Blender")
     result = {
-        "kit": "canal_walk",
+        "kit": opt.stem,
         "blender": blender["blender"],
         "file": opt.name,
         "bytes_raw": raw.stat().st_size,

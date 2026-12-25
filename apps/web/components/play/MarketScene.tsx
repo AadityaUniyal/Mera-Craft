@@ -3,7 +3,8 @@
 /**
  * Renderer for one sim v2 night. Static streets, bridges, stalls, crates, lantern posts and
  * carts come from the Blender kit (Kit.tsx, Phase 6.4) once it loads; until then, or if it
- * fails, they are grey-box primitives. Characters stay grey-box until Phase 6.5. All motion is read from the GameSession every
+ * fails, they are grey-box primitives. Characters come from characters.glb (Characters.tsx,
+ * Phase 6.5) with the same grey-box fallback. All motion is read from the GameSession every
  * frame, so React never re-renders during play.
  *
  * Height: street cells sit at y=0 and roof cells at y=ROOF_Y. Water and the void ring
@@ -16,62 +17,9 @@ import * as THREE from "three";
 import { TOOL_COLOR } from "@/lib/game/palette";
 import type { GameSession, Pos } from "@/lib/game/session";
 import { BLOCK, BRIDGE, FLOOR, LADDER, RAMP, ROOF, SPEC, VOID, WATER } from "@/lib/sim2/sim";
-import { KitDressing, useKit, type Kit } from "./Kit";
-
-const C = {
-  night: "#1B1838",
-  floor: "#4a4468",
-  floorAlt: "#433d5f",
-  roof: "#5b4f7a",
-  bridge: "#8a6248",
-  block: "#5A8F6A",
-  water: "#1F5C63",
-  void: "#0D0B14",
-  ramp: "#7a6a9a",
-  keeper: "#FFB347",
-  tallow: "#63E6D2",
-  wick: "#FF7A3D",
-  unowned: "#7d7896",
-  shade: "#0D0B14",
-  eye: "#E8E6FF",
-  haze: "#E58FA0",
-  snuff: "#9b7bd4",
-  fence: "#c9a227",
-  smoke: "#b8b4cc",
-};
-
-
-const ROOF_Y = 0.9;
-const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-
-function makeBoard(size: number, height: number[][]) {
-  const off = (size - 1) / 2;
-  const baseY = (x: number, y: number) => {
-    const xi = Math.max(0, Math.min(size - 1, Math.round(x)));
-    const yi = Math.max(0, Math.min(size - 1, Math.round(y)));
-    return height[yi][xi] >= ROOF ? ROOF_Y : 0;
-  };
-  return { size, off, wx: (x: number) => x - off, wz: (y: number) => y - off, baseY };
-}
-type Board = ReturnType<typeof makeBoard>;
-
-function useBoard(session: GameSession): Board {
-  const { size, height } = session.sim;
-  return useMemo(() => makeBoard(size, height), [size, height]);
-}
-
-function interp(prev: Pos | null | undefined, cur: Pos, alpha: number): [number, number] {
-  if (!prev) return [cur.x, cur.y];
-  return [lerp(prev.x, cur.x, alpha), lerp(prev.y, cur.y, alpha)];
-}
-
-/** Height of a unit moving between two cells: ramps blend, other moves step at the midpoint. */
-function unitY(board: Board, prev: Pos | null | undefined, cur: Pos, alpha: number): number {
-  const to = board.baseY(cur.x, cur.y);
-  if (!prev) return to;
-  const from = board.baseY(prev.x, prev.y);
-  return from === to ? to : lerp(from, to, alpha);
-}
+import { C, ROOF_Y, interp, unitY, useBoard } from "./board";
+import { FenceModel, KeeperModel, ShadesModel, SnuffModel, TallowModel, WickModel } from "./Characters";
+import { KitDressing, useCharacters, useKit, type Kit } from "./Kit";
 
 function Terrain({ session, dressed }: { session: GameSession; dressed: boolean }) {
   const { grid, height, size } = session.sim;
@@ -606,6 +554,7 @@ function CameraRig({ size: boardSize }: { size: number }) {
 export default function MarketScene({ session }: { session: GameSession }) {
   const agentColor = session.mode === "coop" ? C.wick : C.tallow;
   const kit = useKit();
+  const chars = useCharacters();
   return (
     <Canvas
       camera={{ fov: 40 }}
@@ -625,11 +574,23 @@ export default function MarketScene({ session }: { session: GameSession }) {
       <Lanterns session={session} kit={kit} />
       <Carts session={session} dressed={kit !== null} />
       <Timed session={session} />
-      <Fence session={session} />
-      <Snuff session={session} />
-      <Lighter session={session} index={0} color={C.keeper} height={0.9} />
-      <Lighter session={session} index={1} color={agentColor} height={0.7} />
-      <Shades session={session} />
+      {chars ? (
+        <>
+          <FenceModel session={session} chars={chars} />
+          <SnuffModel session={session} chars={chars} />
+          <KeeperModel session={session} chars={chars} />
+          {session.mode === "coop" ? <WickModel session={session} chars={chars} /> : <TallowModel session={session} chars={chars} />}
+          <ShadesModel session={session} chars={chars} />
+        </>
+      ) : (
+        <>
+          <Fence session={session} />
+          <Snuff session={session} />
+          <Lighter session={session} index={0} color={C.keeper} height={0.9} />
+          <Lighter session={session} index={1} color={agentColor} height={0.7} />
+          <Shades session={session} />
+        </>
+      )}
     </Canvas>
   );
 }

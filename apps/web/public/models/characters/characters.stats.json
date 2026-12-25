@@ -1,0 +1,62 @@
+{
+  "kit": "characters",
+  "blender": "5.3.1",
+  "file": "characters.glb",
+  "bytes_raw": 121312,
+  "bytes": 41552,
+  "extensions": [
+    "EXT_meshopt_compression",
+    "KHR_mesh_quantization"
+  ],
+  "materials": [
+    "Palette",
+    "Glow"
+  ],
+  "pieces": {
+    "fence": {
+      "triangles": 264,
+      "draw_calls": 1
+    },
+    "keeper": {
+      "triangles": 396,
+      "draw_calls": 1
+    },
+    "keeper_bulb": {
+      "triangles": 36,
+      "draw_calls": 1
+    },
+    "shade": {
+      "triangles": 122,
+      "draw_calls": 1
+    },
+    "shade_eyes": {
+      "triangles": 72,
+      "draw_calls": 1
+    },
+    "snuff": {
+      "triangles": 204,
+      "draw_calls": 1
+    },
+    "tallow": {
+      "triangles": 216,
+      "draw_calls": 1
+    },
+    "tallow_wing": {
+      "triangles": 36,
+      "draw_calls": 1
+    },
+    "wick": {
+      "triangles": 146,
+      "draw_calls": 1
+    },
+    "wick_flame": {
+      "triangles": 56,
+      "draw_calls": 1
+    }
+  },
+  "budgets": {
+    "draw_calls_on_screen": 150,
+    "triangles_on_screen": 150000,
+    "assets_mb_compressed": 6.0
+  }
+}

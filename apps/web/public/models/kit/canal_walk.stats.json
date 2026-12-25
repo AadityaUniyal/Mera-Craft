@@ -2,8 +2,8 @@
   "kit": "canal_walk",
   "blender": "5.3.1",
   "file": "canal_walk.glb",
-  "bytes_raw": 69888,
-  "bytes": 28956,
+  "bytes_raw": 70392,
+  "bytes": 29460,
   "extensions": [
     "EXT_meshopt_compression",
     "KHR_mesh_quantization"

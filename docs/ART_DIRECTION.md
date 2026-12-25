@@ -135,7 +135,7 @@ Rules for every character:
 Built by a script, not by hand, so anyone can rebuild it and review it in a diff:
 [`art/blender/build_canal_kit.py`](../art/blender/build_canal_kit.py) makes every piece from boxes and
 cylinders on a 1 m grid (one cell = 1 × 1, street level at y = 0, origin at the cell centre). Colour comes
-from one 64 × 48 palette texture: a row per named colour, darker at the bottom of a piece and lighter at
+from one palette texture, shared with the characters (64 px wide, 4 px per colour row): a row per named colour, darker at the bottom of a piece and lighter at
 the top (×0.55 to ×1.1). So the whole kit uses two materials, `Palette` and `Glow`, and each piece is
 one draw call.
 
@@ -156,11 +156,11 @@ GLB and checks its triangle counts against Blender's own, and from counting WebG
 
 | | Measured | Budget |
 |---|---:|---:|
-| Kit file (meshopt + quantized) | 28,956 bytes (from 69,888 raw) | 6 MB for all assets |
+| Kit file (meshopt + quantized) | 29,460 bytes (from 70,392 raw; 28,956 before 6.5 added the character colours to the palette) | 6 MB for all assets |
 | Draw calls per frame in `/play`, seed 21 | 44 | 150 |
 | Triangles per frame in `/play`, seed 21 | 37,482 | 150,000 |
 
-The frame numbers cover the whole scene, characters included, in one browser (Chrome, 2026-12-25).
+The frame numbers cover the whole scene, grey-box characters included, in one browser (Chrome, 2026-12-25).
 Frame rate was not measured, because the browser pane was hidden and throttled; that is a 6.6 item.
 Vitest (`kitLayout.test.ts`) checks the layout on six seeds: every piece sits on the cell type it was
 made for, every floor is dressed once, and the scene's triangle total stays under budget.
@@ -169,7 +169,9 @@ made for, every floor is dressed once, and the scene's triangle total stays unde
 mirrored palette row. Blender's pixel buffer and its UV v both start at the bottom row, and the script
 flipped v as well. The fix is one line, but only a look in the game caught it, so look after every rebuild.
 
-**Rebuild** (Blender 5.3.1, then gltf-transform through npx):
+**Rebuild** (Blender 5.3.1, then gltf-transform through npx). Shared helpers (palette, shapes, export)
+live in [`art/blender/kitlib.py`](../art/blender/kitlib.py), so the kit and the characters always share
+one palette:
 
 ```
 blender --background --factory-startup --python art/blender/build_canal_kit.py -- art/build/canal_walk_raw.glb art/build/blender_stats.json
@@ -177,9 +179,49 @@ npx --yes @gltf-transform/cli@4 optimize art/build/canal_walk_raw.glb apps/web/p
 python art/measure_kit.py art/build/blender_stats.json art/build/canal_walk_raw.glb apps/web/public/models/kit/canal_walk.glb apps/web/public/models/kit/canal_walk.stats.json
 ```
 
+The characters use the same three steps with `build_characters.py`, `characters_raw.glb` and
+`apps/web/public/models/characters/characters.glb`.
+
 **Still to do.** The streets are dark in the before-dawn grade because the stone colour is the grey-box
 one (`#4a4468`); check readability when 6.6 tunes the grades. Ramps, ladders and roofs keep grey-box
 shapes until a district with roofs is dressed.
+
+## Characters (Phase 6.5)
+
+![/play race mode with the character models, seed 21](art/play-characters-race.jpg)
+
+![/play co-op mode: the Keeper and Wick](art/play-characters-coop.jpg)
+
+These are crops of the game at its normal zoom (one cell is about 30 px), not close-ups, because that is
+where readability counts. [`art/blender/build_characters.py`](../art/blender/build_characters.py) builds
+every character from the sheets above. [`components/play/Characters.tsx`](../apps/web/components/play/Characters.tsx)
+draws them, and [`lib/game/motion.ts`](../apps/web/lib/game/motion.ts) holds all the motion as pure,
+tested functions. Nothing is rigged, and motion never touches the simulation, so tick hashes are unchanged.
+
+| Character | Triangles (target) | Silhouette | Motion |
+|---|---:|---|---|
+| Keeper | 396 + 36 bulb (≤ 3k) | coat cone, round head, wide hat, lantern pole | faces travel; step bounce with volume-keeping squash and stretch; deep squash while stunned |
+| Wick | 146 + 56 flame (≤ 1.5k) | short candle with dot eyes | waddle; the flame flickers by scale and leans back while moving |
+| Tallow | 216 + 4 × 36 wings (≤ 2k) | hovering moth body, four wings, antennae | hovers at about 0.55 cells; flaps at 10 Hz (2 Hz and sinking while stunned) |
+| Shade | 122 + 72 eyes (≤ 1k) | flat ink puddle rising into a low dome | rises out of the puddle in 0.7 s when it appears; breathes; shrinks while sated; a pale ripple ring |
+| Snuff | 204 | low hunched hood with a loot sack | skitters; flattens while stunned; stolen embers ride on the sack |
+| Fence | 264 | robed trader with a turban and pack | sways; today's offer spins above in the tool's colour |
+
+**Role markers.** Each lighter stands on a ground ring in its team colour, the same colour as the
+lanterns it lights: amber for the Keeper, cyan for Tallow, kiln orange for Wick. Every character also has
+its own outline, so no role depends on colour alone. In co-op, the Keeper's and Wick's rings are both
+warm orange, since they share a team; they differ in shape (tall coat and hat versus a short candle).
+
+**Measured** (seed 21, race mode, Chrome, 2026-12-26): 55.7 draw calls and 38,850 triangles a frame,
+against budgets of 150 and 150k. The Shades are drawn as three InstancedMeshes (body, eyes, ripple),
+whose 9 slots are always drawn, so the Shade cost is already the worst case. The characters file is
+41,552 bytes (121,312 raw). Vitest checks the triangle targets and the motion functions
+(`motion.test.ts`).
+
+**Not yet good enough.** The Keeper's ochre coat reads as brown under the night grade, so at game zoom
+you find the Keeper mostly by its ring and lantern. 6.6 should look at this together with the dark
+streets. There is no close-up "turnaround" of the models yet; `/art` still shows the 6.3 primitive
+blockouts.
 
 ## How to re-run the comparison
 
