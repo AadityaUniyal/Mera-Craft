@@ -10,7 +10,10 @@ The remaining 29 values (20 scalars + 9 far-vector values) skip the conv encoder
       -> flatten (C, H, W order)                                 1152
     concat with the 29 extra values                              1181
       -> fc 256 -> ReLU
-      -> pi: 8 action logits      v: 1 state value
+      -> pi: n_actions logits     v: 1 state value
+
+n_actions is 8 for lighters (the default) and 5 for Shades; the same weight
+format and TypeScript forward pass serve both (the loader reads n_actions).
 
 About 0.8M multiply-adds per forward pass, so one agent costs well under a
 millisecond in plain TypeScript. No action masking: an illegal move is a
@@ -52,13 +55,14 @@ def _init(layer: nn.Module, gain: float) -> nn.Module:
 
 
 class PolicyNet(nn.Module):
-    def __init__(self) -> None:
+    def __init__(self, n_actions: int = N_LIGHTER_ACTIONS) -> None:
         super().__init__()
+        self.n_actions = int(n_actions)
         g = float(np.sqrt(2.0))
         self.conv1 = _init(nn.Conv2d(N_CH, CONV1, 3, stride=1, padding=1), g)
         self.conv2 = _init(nn.Conv2d(CONV1, CONV2, 3, stride=2, padding=1), g)
         self.fc = _init(nn.Linear(FLAT_DIM + EXTRA_DIM, HIDDEN), g)
-        self.pi = _init(nn.Linear(HIDDEN, N_LIGHTER_ACTIONS), 0.01)
+        self.pi = _init(nn.Linear(HIDDEN, self.n_actions), 0.01)
         self.v = _init(nn.Linear(HIDDEN, 1), 1.0)
 
     def trunk(self, obs: torch.Tensor) -> torch.Tensor:
@@ -70,7 +74,7 @@ class PolicyNet(nn.Module):
         return torch.relu(self.fc(h))
 
     def forward(self, obs: torch.Tensor):
-        """Returns (logits [B, 8], value [B])."""
+        """Returns (logits [B, n_actions], value [B])."""
         h = self.trunk(obs)
         return self.pi(h), self.v(h).squeeze(-1)
 
@@ -86,7 +90,7 @@ def export_weights(net: PolicyNet, meta: Dict[str, object] | None = None) -> Dic
         "version": 1,
         "arch": ARCH,
         "obs_dim": OBS_DIM,
-        "n_actions": N_LIGHTER_ACTIONS,
+        "n_actions": net.n_actions,
         "meta": meta or {},
         "tensors": tensors,
     }
@@ -96,7 +100,7 @@ def load_weights(doc: Union[Dict[str, object], str, Path]) -> PolicyNet:
     if not isinstance(doc, dict):
         doc = json.loads(Path(doc).read_text(encoding="utf-8"))
     assert doc["format"] == "lanternfall-policy" and doc["arch"] == ARCH, "unknown weight file"
-    net = PolicyNet()
+    net = PolicyNet(int(doc.get("n_actions", N_LIGHTER_ACTIONS)))
     sd = {}
     for name in TENSORS:
         t = doc["tensors"][name]

@@ -211,7 +211,13 @@ def reference_observe(sim: Sim, role: str, idx: int = 0) -> np.ndarray:
     else:
         lans = [(l.x, l.y) for l in sim.lanterns if l.light > 0]
     shs = [(o.x, o.y) for k, o in enumerate(sim.shades) if not (role == "shade" and k == idx)]
-    far = nearest(carts) + nearest(lans) + nearest(shs)
+    if role == "shade":  # amendment 2026-12-14: prey within sense_radius, drainable lanterns, other Shades
+        r = SPEC["shade"]["sense_radius"]
+        prey = [(lt.x, lt.y) for lt in sim.lighters if lt.carry > 0 and lt.stun == 0 and (lt.x - x) ** 2 + (lt.y - y) ** 2 <= r * r]
+        food = [(l.x, l.y) for l in sim.lanterns if 0 < l.light <= SPEC["lantern"]["dim_light"]]
+        far = nearest(prey) + nearest(food) + nearest(shs)
+    else:
+        far = nearest(carts) + nearest(lans) + nearest(shs)
 
     return np.concatenate([patch.reshape(-1), sc, np.array(far)]).astype(np.float32)
 

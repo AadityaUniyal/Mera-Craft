@@ -127,6 +127,39 @@ describe("policy loader validation", () => {
   it("rejects an obs of the wrong length", () => {
     expect(() => forward(loadPolicy(weights), new Float32Array(OBS_DIM - 1))).toThrow(/obs/);
   });
+  it("rejects an action count that is neither 8 (lighter) nor 5 (Shade)", () => {
+    expect(() => loadPolicy({ ...clone(), n_actions: 6 })).toThrow(/n_actions/);
+    // n_actions 5 with an 8-row pi head is a shape mismatch, not a silent truncation
+    expect(() => loadPolicy({ ...clone(), n_actions: 5 })).toThrow(/pi\.weight/);
+  });
+});
+
+describe("Shade nets (5 actions)", () => {
+  // Each pi row is independent, so keeping the first 5 rows of the golden lighter net must give
+  // exactly its first 5 logits (and the same value) on every golden observation.
+  const shadeDoc = (): PolicyDoc => {
+    const doc = clone();
+    doc.n_actions = 5;
+    const rows = (name: "pi.weight" | "pi.bias", perRow: number) => {
+      const bytes = Buffer.from(doc.tensors[name].data, "base64").subarray(0, 5 * perRow * 4);
+      doc.tensors[name] = { shape: perRow === 1 ? [5] : [5, perRow], data: Buffer.from(bytes).toString("base64") };
+    };
+    rows("pi.weight", 256);
+    rows("pi.bias", 1);
+    return doc;
+  };
+  it("loads and matches the first 5 lighter logits exactly", () => {
+    const full = loadPolicy(weights);
+    const shade = loadPolicy(shadeDoc());
+    expect(shade.nActions).toBe(5);
+    for (const obs of obsList) {
+      const a = forward(full, obs);
+      const b = forward(shade, obs);
+      expect(b.logits.length).toBe(5);
+      expect(Array.from(b.logits)).toEqual(Array.from(a.logits.subarray(0, 5)));
+      expect(b.value).toBe(a.value);
+    }
+  });
 });
 
 describe("action helpers", () => {

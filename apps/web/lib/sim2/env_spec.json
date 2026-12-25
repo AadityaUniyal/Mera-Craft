@@ -71,7 +71,8 @@
     "radius": 5,
     "channels": ["out", "blocked", "water", "height", "connector", "lantern_own", "lantern_other", "lantern_unlit", "cart", "ally", "rival", "shade", "thief", "merchant", "lit", "smoke", "lure", "ping"],
     "scalars": ["carry", "stunned", "night_frac", "own_lit_frac", "other_lit_frac", "tool_hook", "tool_bell", "tool_smoke", "tool_oil", "charges", "my_height", "role_lighter", "role_shade", "role_thief", "role_merchant", "offer_hook", "offer_bell", "offer_smoke", "offer_oil", "offer_price"],
-    "far_vectors": ["nearest_cart", "nearest_lantern_target", "nearest_shade"]
+    "far_vectors": ["nearest_cart", "nearest_lantern_target", "nearest_shade"],
+    "far_vectors_shade": ["nearest_carrying_lighter_within_sense_radius", "nearest_dim_lantern", "nearest_shade"]
   },
   "seeds": { "train": [0, 49999], "validation": [50000, 50999], "test": [100000, 100999] }
 }

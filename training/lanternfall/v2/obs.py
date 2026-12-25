@@ -52,6 +52,8 @@ _LIT_RADIUS = SPEC["lantern"]["lit_radius"]
 _DIM_LIGHT = SPEC["lantern"]["dim_light"]
 _CART_MAX = SPEC["cart"]["max_stock"]
 _TICKS = SPEC["ticks_per_night"]
+_SENSE_R2 = SPEC["shade"]["sense_radius"] ** 2
+_DIM_LIGHT = SPEC["lantern"]["dim_light"]
 
 Points = List[Tuple[int, int]]
 
@@ -375,11 +377,21 @@ def observe(sim: Sim, role: str, idx: int = 0) -> np.ndarray:
     shades = pl.shade_xy
     if role == "shade":
         shades = shades[:idx] + shades[idx + 1 :]  # not yourself
-    far = (
-        _nearest(pl.cart_far, x, y, s)
-        + _nearest(pl.lanterns_of_interest(view), x, y, s)
-        + _nearest(shades, x, y, s)
-    )
+    if role == "shade":
+        # Shades (amendment 2026-12-14, SIM_SPEC_V2 "Far vectors"): prey and food instead of carts and lit
+        # lanterns. Prey is a carrying, unstunned lighter within the scripted team's sense_radius
+        # (squared Euclidean); food is a drainable lantern (0 < light <= dim_light).
+        r2 = _SENSE_R2
+        prey = [(lt.x, lt.y) for lt in sim.lighters
+                if lt.carry > 0 and lt.stun == 0 and (lt.x - x) * (lt.x - x) + (lt.y - y) * (lt.y - y) <= r2]
+        food = [(l.x, l.y) for l in sim.lanterns if 0 < l.light <= _DIM_LIGHT]
+        far = _nearest(prey, x, y, s) + _nearest(food, x, y, s) + _nearest(shades, x, y, s)
+    else:
+        far = (
+            _nearest(pl.cart_far, x, y, s)
+            + _nearest(pl.lanterns_of_interest(view), x, y, s)
+            + _nearest(shades, x, y, s)
+        )
 
     out[_PATCH_LEN:] = sc + list(far)
     return out

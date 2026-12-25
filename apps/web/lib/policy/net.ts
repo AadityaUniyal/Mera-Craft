@@ -36,7 +36,10 @@ export const P = 11;
 export const PATCH_DIM = N_CH * P * P; // 2178
 export const OBS_DIM = 2207;
 export const EXTRA_DIM = OBS_DIM - PATCH_DIM; // 29
+/** Lighter nets have 8 actions (the default); Shade nets have 5 (stay, N, S, E, W). */
 export const N_ACTIONS = 8;
+export const N_SHADE_ACTIONS = 5;
+export const ALLOWED_N_ACTIONS: readonly number[] = [N_ACTIONS, N_SHADE_ACTIONS];
 const CONV1 = 16;
 const CONV2 = 32;
 const HIDDEN = 256;
@@ -44,19 +47,23 @@ const P2 = Math.floor((P + 2 * 1 - 3) / 2) + 1; // 6: conv2 output side
 const FLAT_DIM = CONV2 * P2 * P2; // 1152
 const FC_IN = FLAT_DIM + EXTRA_DIM; // 1181
 
-/** Tensor names in export order, with the shape each must have. */
-export const TENSOR_SHAPES: Readonly<Record<TensorName, readonly number[]>> = {
-  "conv1.weight": [CONV1, N_CH, 3, 3],
-  "conv1.bias": [CONV1],
-  "conv2.weight": [CONV2, CONV1, 3, 3],
-  "conv2.bias": [CONV2],
-  "fc.weight": [HIDDEN, FC_IN],
-  "fc.bias": [HIDDEN],
-  "pi.weight": [N_ACTIONS, HIDDEN],
-  "pi.bias": [N_ACTIONS],
-  "v.weight": [1, HIDDEN],
-  "v.bias": [1],
-};
+/** Tensor names in export order, with the shape each must have, for a net with nActions actions. */
+export function tensorShapes(nActions: number): Readonly<Record<TensorName, readonly number[]>> {
+  return {
+    "conv1.weight": [CONV1, N_CH, 3, 3],
+    "conv1.bias": [CONV1],
+    "conv2.weight": [CONV2, CONV1, 3, 3],
+    "conv2.bias": [CONV2],
+    "fc.weight": [HIDDEN, FC_IN],
+    "fc.bias": [HIDDEN],
+    "pi.weight": [nActions, HIDDEN],
+    "pi.bias": [nActions],
+    "v.weight": [1, HIDDEN],
+    "v.bias": [1],
+  };
+}
+/** Shapes for a lighter net (8 actions). */
+export const TENSOR_SHAPES: Readonly<Record<TensorName, readonly number[]>> = tensorShapes(N_ACTIONS);
 export type TensorName =
   | "conv1.weight"
   | "conv1.bias"
@@ -90,6 +97,7 @@ export interface PolicyDoc {
 /** A loaded network: decoded weights plus preallocated activation buffers. */
 export interface PolicyNet {
   readonly meta: Record<string, unknown>;
+  readonly nActions: number;
   /** Decoded tensors in torch layout, as in the file. forward() reads the transposed copies below. */
   readonly w: Readonly<Record<TensorName, Float32Array>>;
   readonly conv1T: Float32Array; // conv1.weight as [in, kh, kw, out]
@@ -105,7 +113,7 @@ export interface PolicyNet {
 }
 
 export interface PolicyOutput {
-  logits: Float32Array; // N_ACTIONS
+  logits: Float32Array; // nActions
   value: number;
 }
 
@@ -146,18 +154,22 @@ export function loadPolicy(doc: unknown): PolicyNet {
   check("version", POLICY_VERSION);
   check("arch", ARCH);
   check("obs_dim", OBS_DIM);
-  check("n_actions", N_ACTIONS);
+  const nActions = doc.n_actions;
+  if (typeof nActions !== "number" || !ALLOWED_N_ACTIONS.includes(nActions)) {
+    throw new Error(`policy: n_actions is ${JSON.stringify(nActions)}, expected one of ${JSON.stringify(ALLOWED_N_ACTIONS)}`);
+  }
+  const shapes = tensorShapes(nActions);
   const tensors = doc.tensors;
   if (!isRecord(tensors)) throw new Error("policy: missing tensors");
   for (const name of Object.keys(tensors)) {
     // hasOwnProperty, not `in`: `in` would also accept inherited names such as "constructor".
-    if (!Object.prototype.hasOwnProperty.call(TENSOR_SHAPES, name)) throw new Error(`policy: unexpected tensor ${name}`);
+    if (!Object.prototype.hasOwnProperty.call(shapes, name)) throw new Error(`policy: unexpected tensor ${name}`);
   }
   const w = {} as Record<TensorName, Float32Array>;
   for (const name of TENSORS) {
     const t = tensors[name];
     if (!isRecord(t) || !Array.isArray(t.shape) || typeof t.data !== "string") throw new Error(`policy: missing or malformed tensor ${name}`);
-    const want = TENSOR_SHAPES[name];
+    const want = shapes[name];
     if (t.shape.length !== want.length || t.shape.some((d, i) => d !== want[i])) {
       throw new Error(`policy: tensor ${name} has shape [${t.shape.join(", ")}], expected [${want.join(", ")}]`);
     }
@@ -165,6 +177,7 @@ export function loadPolicy(doc: unknown): PolicyNet {
   }
   return {
     meta: isRecord(doc.meta) ? doc.meta : {},
+    nActions,
     w,
     conv1T: transposeConv(w["conv1.weight"], CONV1, N_CH),
     conv2T: transposeConv(w["conv2.weight"], CONV2, CONV1),
@@ -284,8 +297,8 @@ export function forward(net: PolicyNet, obs: Float32Array): PolicyOutput {
   conv3x3Relu(a1, CONV1, P, net.conv2T, w["conv2.bias"], CONV2, 2, acc2, fcIn);
   for (let i = 0; i < EXTRA_DIM; i++) fcIn[FLAT_DIM + i] = obs[PATCH_DIM + i];
   linearReluT(fcIn, FC_IN, net.fcT, w["fc.bias"], HIDDEN, accH, h3);
-  const logits = new Float32Array(N_ACTIONS);
-  linear(h3, HIDDEN, w["pi.weight"], w["pi.bias"], N_ACTIONS, false, logits);
+  const logits = new Float32Array(net.nActions);
+  linear(h3, HIDDEN, w["pi.weight"], w["pi.bias"], net.nActions, false, logits);
   const vw = w["v.weight"];
   let v = w["v.bias"][0];
   for (let i = 0; i < HIDDEN; i++) v += vw[i] * h3[i];

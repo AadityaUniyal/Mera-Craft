@@ -198,12 +198,24 @@ export function observe(sim: Sim, role: Role, idx = 0): Float32Array {
       out[o + 2] = 1;
     }
   };
-  nearest(sim.carts.filter((c) => c.stock > 0).map((c) => [c.x, c.y]), far);
-  const lans =
-    role === "lighter"
-      ? sim.lanterns.filter((l) => isTarget(l as V1Lantern, me.team) || isRival(l as V1Lantern, me.team))
-      : sim.lanterns.filter((l) => l.light > 0);
-  nearest(lans.map((l) => [l.x, l.y]), far + 3);
+  if (role === "shade") {
+    // Amendment 2026-12-14 (SIM_SPEC_V2 "Far vectors"): prey within sense_radius, drainable lanterns.
+    const r2 = SPEC.shade.sense_radius * SPEC.shade.sense_radius;
+    nearest(
+      sim.lighters
+        .filter((lt) => lt.carry > 0 && lt.stun === 0 && (lt.x - me.x) ** 2 + (lt.y - me.y) ** 2 <= r2)
+        .map((lt) => [lt.x, lt.y]),
+      far,
+    );
+    nearest(sim.lanterns.filter((l) => l.light > 0 && l.light <= SPEC.lantern.dim_light).map((l) => [l.x, l.y]), far + 3);
+  } else {
+    nearest(sim.carts.filter((c) => c.stock > 0).map((c) => [c.x, c.y]), far);
+    const lans =
+      role === "lighter"
+        ? sim.lanterns.filter((l) => isTarget(l as V1Lantern, me.team) || isRival(l as V1Lantern, me.team))
+        : sim.lanterns.filter((l) => l.light > 0);
+    nearest(lans.map((l) => [l.x, l.y]), far + 3);
+  }
   nearest(sim.shades.filter((_, j) => !(role === "shade" && j === idx)).map((s) => [s.x, s.y]), far + 6);
   return out;
 }

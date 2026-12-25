@@ -196,6 +196,17 @@ The nine types are `hub, row, canal, alley, wharf, rooftops, gardens, vaults, be
    - lanterns: v1 targets or rivals for lighters; lit lanterns for the others;
    - Shades, excluding yourself.
 
+   **Amendment (2026-12-14), Shade viewers only.** The first two vectors are replaced. The layout and the
+   values for other roles are unchanged.
+   - Nearest lighter with `carry > 0` and `stun == 0` within squared Euclidean distance `sense_radius²`
+     (prey);
+   - nearest lantern with `0 < light ≤ dim_light` (drainable);
+   - Shades, excluding yourself (unchanged).
+
+   **Why:** before the amendment, a Shade saw lighters only inside its 11×11 patch, while the scripted Shade
+   team senses lighters up to `sense_radius` = 16 cells away. A 100k-decision MAPPO pilot on the old
+   observation learned to drain lanterns but not to hunt; see docs/TRAINING.md, Week 5.
+
 Values are computed in double precision and rounded to float32.
 
 ## Baseline brains (`brains.py` / `brains.ts`)
