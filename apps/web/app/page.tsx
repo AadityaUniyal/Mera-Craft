@@ -7,16 +7,19 @@ const CAST = [
     name: "Tallow",
     role: "Rival moth",
     brain: "PPO + self-play league, ranked on an Elo ladder of its own checkpoints",
+    status: "First brain trained (behaviour cloning + PPO); not in the playable build yet",
   },
   {
     name: "Wick",
     role: "Lamplighter partner",
     brain: "Trained with a behaviour-cloned model of real players, then tested blind against people",
+    status: "Planned, not trained yet",
   },
   {
     name: "The Warden",
     role: "Director",
     brain: "Matches you to a real, versioned checkpoint near your skill. Never edits weights or numbers",
+    status: "Planned, not trained yet",
   },
 ];
 
@@ -51,6 +54,12 @@ export default function Home() {
             >
               Read the design
             </a>
+            <Link
+              href="/lab/"
+              className="rounded-full border border-paleeye/30 px-6 py-3 font-semibold text-paleeye hover:border-ember hover:text-ember"
+            >
+              See the lab
+            </Link>
           </div>
         </div>
       </section>
@@ -63,7 +72,7 @@ export default function Home() {
               <h3 className="font-display text-xl text-ember">{c.name}</h3>
               <p className="text-sm uppercase tracking-wider text-tallow">{c.role}</p>
               <p className="mt-3 text-sm text-paleeye/75">{c.brain}</p>
-              <p className="mt-4 text-xs text-paleeye/50">Status: planned, not trained yet</p>
+              <p className="mt-4 text-xs text-paleeye/50">Status: {c.status}</p>
             </article>
           ))}
         </div>
@@ -73,8 +82,12 @@ export default function Home() {
         <div className="rounded-2xl border border-tallow/30 bg-teal/20 p-6">
           <h2 className="font-display text-2xl text-paleeye">The honesty rule</h2>
           <p className="mt-3 text-paleeye/80">
-            Nothing on this page is a trained model yet. When agents ship, every AI number in the game will come from a
-            live forward pass in your browser or from a published evaluation file you can re-run. The previous version
+            The playable build still runs scripted brains; trained agents are evaluated in the{" "}
+            <Link className="text-ember underline underline-offset-4" href="/lab/">
+              lab
+            </Link>{" "}
+            first. Every AI number on this site comes from a live forward pass in your browser or from a published
+            evaluation file you can re-run. The previous version
             of this project did not meet that bar, and the{" "}
             <a className="text-ember underline underline-offset-4" href={repoFile("docs/AUDIT.md")}>
               audit

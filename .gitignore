@@ -82,3 +82,5 @@ scratch/
 
 # TypeScript incremental build cache
 *.tsbuildinfo
+*.err
+*.pid
