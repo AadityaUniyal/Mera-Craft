@@ -84,3 +84,6 @@ scratch/
 *.tsbuildinfo
 *.err
 *.pid
+
+# Blender kit intermediates (rebuilt by art/blender/build_canal_kit.py)
+art/build/

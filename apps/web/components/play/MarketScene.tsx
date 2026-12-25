@@ -1,8 +1,9 @@
 "use client";
 
 /**
- * Grey-box renderer for one sim v2 night. Primitive shapes only; the Blender kit
- * replaces them in Phases 6.4 and 6.5. All motion is read from the GameSession every
+ * Renderer for one sim v2 night. Static streets, bridges, stalls, crates, lantern posts and
+ * carts come from the Blender kit (Kit.tsx, Phase 6.4) once it loads; until then, or if it
+ * fails, they are grey-box primitives. Characters stay grey-box until Phase 6.5. All motion is read from the GameSession every
  * frame, so React never re-renders during play.
  *
  * Height: street cells sit at y=0 and roof cells at y=ROOF_Y. Water and the void ring
@@ -15,6 +16,7 @@ import * as THREE from "three";
 import { TOOL_COLOR } from "@/lib/game/palette";
 import type { GameSession, Pos } from "@/lib/game/session";
 import { BLOCK, BRIDGE, FLOOR, LADDER, RAMP, ROOF, SPEC, VOID, WATER } from "@/lib/sim2/sim";
+import { KitDressing, useKit, type Kit } from "./Kit";
 
 const C = {
   night: "#1B1838",
@@ -71,7 +73,7 @@ function unitY(board: Board, prev: Pos | null | undefined, cur: Pos, alpha: numb
   return from === to ? to : lerp(from, to, alpha);
 }
 
-function Terrain({ session }: { session: GameSession }) {
+function Terrain({ session, dressed }: { session: GameSession; dressed: boolean }) {
   const { grid, height, size } = session.sim;
   const board = useBoard(session);
   const cells = useMemo(() => {
@@ -100,10 +102,14 @@ function Terrain({ session }: { session: GameSession }) {
         const c = grid[y][x];
         const top = height[y][x] >= ROOF ? ROOF_Y : 0;
         if (top > 0) walls.push([x, y, top]);
-        if (c === FLOOR) tiles.push([x, y, top, top > 0 ? C.roof : (x + y) % 2 ? C.floor : C.floorAlt]);
-        else if (c === BRIDGE) tiles.push([x, y, top, C.bridge]);
-        else if (c === BLOCK) blocks.push([x, y, top]);
-        else if (c === WATER) water.push([x, y, C.water]);
+        // With the kit, floors, bridges and blocks are KitDressing's; the rest stays here.
+        if (c === FLOOR) {
+          if (!dressed) tiles.push([x, y, top, top > 0 ? C.roof : (x + y) % 2 ? C.floor : C.floorAlt]);
+        } else if (c === BRIDGE) {
+          if (!dressed) tiles.push([x, y, top, C.bridge]);
+        } else if (c === BLOCK) {
+          if (!dressed) blocks.push([x, y, top]);
+        } else if (c === WATER) water.push([x, y, C.water]);
         else if (c === VOID) water.push([x, y, C.void]);
         else if (c === RAMP) ramps.push([x, y, roofDir(x, y)]);
         else if (c === LADDER) {
@@ -113,7 +119,7 @@ function Terrain({ session }: { session: GameSession }) {
       }
     }
     return { tiles, walls, blocks, water, ramps, ladders };
-  }, [grid, height, size]);
+  }, [grid, height, size, dressed]);
 
   const tileRef = useRef<THREE.InstancedMesh>(null);
   const wallRef = useRef<THREE.InstancedMesh>(null);
@@ -151,7 +157,7 @@ function Terrain({ session }: { session: GameSession }) {
 
   return (
     <group>
-      <instancedMesh ref={tileRef} args={[undefined, undefined, cells.tiles.length]}>
+      <instancedMesh ref={tileRef} args={[undefined, undefined, Math.max(1, cells.tiles.length)]} visible={cells.tiles.length > 0}>
         <boxGeometry args={[0.98, 0.1, 0.98]} />
         <meshStandardMaterial />
       </instancedMesh>
@@ -159,7 +165,7 @@ function Terrain({ session }: { session: GameSession }) {
         <boxGeometry args={[1, 1, 1]} />
         <meshStandardMaterial color="#2f2a48" flatShading />
       </instancedMesh>
-      <instancedMesh ref={blockRef} args={[undefined, undefined, cells.blocks.length]}>
+      <instancedMesh ref={blockRef} args={[undefined, undefined, Math.max(1, cells.blocks.length)]} visible={cells.blocks.length > 0}>
         <boxGeometry args={[0.96, 0.7, 0.96]} />
         <meshStandardMaterial color={C.block} flatShading />
       </instancedMesh>
@@ -195,7 +201,7 @@ function ownerColor(session: GameSession, owner: number): string {
   return owner === session.sim.lighters[0].team ? C.keeper : C.tallow;
 }
 
-function Lanterns({ session }: { session: GameSession }) {
+function Lanterns({ session, kit }: { session: GameSession; kit: Kit | null }) {
   const board = useBoard(session);
   const bulbs = useRef<(THREE.Mesh | null)[]>([]);
   const glows = useRef<(THREE.Mesh | null)[]>([]);
@@ -226,17 +232,21 @@ function Lanterns({ session }: { session: GameSession }) {
     <group>
       {session.sim.lanterns.map((l, i) => (
         <group key={i} position={[board.wx(l.x), board.baseY(l.x, l.y), board.wz(l.y)]}>
-          <mesh position={[0, 0.35, 0]}>
-            <cylinderGeometry args={[0.04, 0.05, 0.7, 6]} />
-            <meshStandardMaterial color="#2b2742" />
-          </mesh>
+          {!kit && (
+            <mesh position={[0, 0.35, 0]}>
+              <cylinderGeometry args={[0.04, 0.05, 0.7, 6]} />
+              <meshStandardMaterial color="#2b2742" />
+            </mesh>
+          )}
+          {/* The kit's bulb sits inside the post's cage; its geometry is already at cage height. */}
           <mesh
             ref={(m) => {
               bulbs.current[i] = m;
             }}
-            position={[0, 0.78, 0]}
+            position={[0, kit ? 0 : 0.78, 0]}
+            geometry={kit?.lantern_bulb.geometry}
           >
-            <icosahedronGeometry args={[0.16, 0]} />
+            {!kit && <icosahedronGeometry args={[0.16, 0]} />}
             <meshStandardMaterial toneMapped={false} />
           </mesh>
           {/* Oil keeps a lantern from fading: a ring around the bulb while it lasts. */}
@@ -244,7 +254,7 @@ function Lanterns({ session }: { session: GameSession }) {
             ref={(m) => {
               oil.current[i] = m;
             }}
-            position={[0, 0.78, 0]}
+            position={[0, kit ? 0.82 : 0.78, 0]}
             rotation={[Math.PI / 2, 0, 0]}
             visible={false}
           >
@@ -267,7 +277,7 @@ function Lanterns({ session }: { session: GameSession }) {
   );
 }
 
-function Carts({ session }: { session: GameSession }) {
+function Carts({ session, dressed }: { session: GameSession; dressed: boolean }) {
   const board = useBoard(session);
   const pips = useRef<(THREE.Mesh | null)[][]>([]);
   useFrame(() => {
@@ -281,20 +291,24 @@ function Carts({ session }: { session: GameSession }) {
     <group>
       {session.sim.carts.map((c, i) => (
         <group key={i} position={[board.wx(c.x), board.baseY(c.x, c.y), board.wz(c.y)]}>
-          <mesh position={[0, 0.18, 0]}>
-            <boxGeometry args={[0.7, 0.3, 0.5]} />
-            <meshStandardMaterial color="#b07a52" flatShading />
-          </mesh>
-          <mesh position={[0, 0.72, 0]}>
-            <boxGeometry args={[0.8, 0.05, 0.6]} />
-            <meshStandardMaterial color={C.haze} flatShading />
-          </mesh>
-          {[-0.35, 0.35].map((px) => (
-            <mesh key={px} position={[px, 0.5, 0]}>
-              <cylinderGeometry args={[0.025, 0.025, 0.45, 5]} />
-              <meshStandardMaterial color="#2b2742" />
-            </mesh>
-          ))}
+          {!dressed && (
+            <>
+              <mesh position={[0, 0.18, 0]}>
+                <boxGeometry args={[0.7, 0.3, 0.5]} />
+                <meshStandardMaterial color="#b07a52" flatShading />
+              </mesh>
+              <mesh position={[0, 0.72, 0]}>
+                <boxGeometry args={[0.8, 0.05, 0.6]} />
+                <meshStandardMaterial color={C.haze} flatShading />
+              </mesh>
+              {[-0.35, 0.35].map((px) => (
+                <mesh key={px} position={[px, 0.5, 0]}>
+                  <cylinderGeometry args={[0.025, 0.025, 0.45, 5]} />
+                  <meshStandardMaterial color="#2b2742" />
+                </mesh>
+              ))}
+            </>
+          )}
           {Array.from({ length: SPEC.cart.max_stock }, (_, k) => (
             <mesh
               key={k}
@@ -302,7 +316,7 @@ function Carts({ session }: { session: GameSession }) {
                 pips.current[i] = pips.current[i] ?? [];
                 pips.current[i][k] = m;
               }}
-              position={[-0.2 + k * 0.2, 0.4, 0]}
+              position={[-0.2 + k * 0.2, dressed ? 0.52 : 0.4, 0]}
             >
               <sphereGeometry args={[0.07, 8, 8]} />
               <meshStandardMaterial color={C.keeper} emissive={C.keeper} emissiveIntensity={2.5} toneMapped={false} />
@@ -591,6 +605,7 @@ function CameraRig({ size: boardSize }: { size: number }) {
 
 export default function MarketScene({ session }: { session: GameSession }) {
   const agentColor = session.mode === "coop" ? C.wick : C.tallow;
+  const kit = useKit();
   return (
     <Canvas
       camera={{ fov: 40 }}
@@ -605,9 +620,10 @@ export default function MarketScene({ session }: { session: GameSession }) {
       <directionalLight position={[-6, 12, 4]} intensity={0.9} color="#c9bfff" />
       <CameraRig size={session.sim.size} />
       <Driver session={session} />
-      <Terrain session={session} />
-      <Lanterns session={session} />
-      <Carts session={session} />
+      <Terrain session={session} dressed={kit !== null} />
+      {kit && <KitDressing kit={kit} world={session.sim} roofLevel={ROOF} />}
+      <Lanterns session={session} kit={kit} />
+      <Carts session={session} dressed={kit !== null} />
       <Timed session={session} />
       <Fence session={session} />
       <Snuff session={session} />

@@ -128,6 +128,59 @@ Rules for every character:
 - **To add in 6.5:** a pale ripple ring at the puddle's edge, so Shades read against the dark floor in the before-dawn phase.
 - **Target:** ≤ 1k triangles each (up to 9 on screen).
 
+## The Canal Walk kit (Phase 6.4)
+
+![/play with the Canal Walk kit, seed 21](art/play-canal-kit.jpg)
+
+Built by a script, not by hand, so anyone can rebuild it and review it in a diff:
+[`art/blender/build_canal_kit.py`](../art/blender/build_canal_kit.py) makes every piece from boxes and
+cylinders on a 1 m grid (one cell = 1 × 1, street level at y = 0, origin at the cell centre). Colour comes
+from one 64 × 48 palette texture: a row per named colour, darker at the bottom of a piece and lighter at
+the top (×0.55 to ×1.1). So the whole kit uses two materials, `Palette` and `Glow`, and each piece is
+one draw call.
+
+| Piece | Triangles | Where it goes (`lib/game/kitLayout.ts`) |
+|---|---:|---|
+| floor_a, floor_b | 60 each | every FLOOR cell; the variant and rotation come from a hash of the cell |
+| canal_lip | 12 | each side of a street cell that touches WATER |
+| bridge | 156 | BRIDGE cells, turned to cross the water |
+| stall | 180 | the sim's pair of BLOCK cells with a lantern on the south side |
+| crate / barrel | 24 / 84 | any other BLOCK cell |
+| lantern_post | 132 | every lantern |
+| lantern_bulb | 20 | inside each post's cage; coloured each frame by owner and light level |
+| cart | 104 | every cart (its ember pips stay dynamic) |
+| piling | 60 | about one VOID cell in three |
+
+**Measured.** Numbers come from [`art/measure_kit.py`](../art/measure_kit.py), which reads the exported
+GLB and checks its triangle counts against Blender's own, and from counting WebGL draw calls in `/play`:
+
+| | Measured | Budget |
+|---|---:|---:|
+| Kit file (meshopt + quantized) | 28,956 bytes (from 69,888 raw) | 6 MB for all assets |
+| Draw calls per frame in `/play`, seed 21 | 44 | 150 |
+| Triangles per frame in `/play`, seed 21 | 37,482 | 150,000 |
+
+The frame numbers cover the whole scene, characters included, in one browser (Chrome, 2026-12-25).
+Frame rate was not measured, because the browser pane was hidden and throttled; that is a 6.6 item.
+Vitest (`kitLayout.test.ts`) checks the layout on six seeds: every piece sits on the cell type it was
+made for, every floor is dressed once, and the scene's triangle total stays under budget.
+
+**A bug worth remembering.** The first export showed pink pilings and black stalls: each face read the
+mirrored palette row. Blender's pixel buffer and its UV v both start at the bottom row, and the script
+flipped v as well. The fix is one line, but only a look in the game caught it, so look after every rebuild.
+
+**Rebuild** (Blender 5.3.1, then gltf-transform through npx):
+
+```
+blender --background --factory-startup --python art/blender/build_canal_kit.py -- art/build/canal_walk_raw.glb art/build/blender_stats.json
+npx --yes @gltf-transform/cli@4 optimize art/build/canal_walk_raw.glb apps/web/public/models/kit/canal_walk.glb --compress meshopt --texture-compress false --simplify false --join false --instance false --flatten false
+python art/measure_kit.py art/build/blender_stats.json art/build/canal_walk_raw.glb apps/web/public/models/kit/canal_walk.glb apps/web/public/models/kit/canal_walk.stats.json
+```
+
+**Still to do.** The streets are dark in the before-dawn grade because the stone colour is the grey-box
+one (`#4a4468`); check readability when 6.6 tunes the grades. Ramps, ladders and roofs keep grey-box
+shapes until a district with roofs is dressed.
+
 ## How to re-run the comparison
 
 ```

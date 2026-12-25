@@ -1,0 +1,66 @@
+{
+  "kit": "canal_walk",
+  "blender": "5.3.1",
+  "file": "canal_walk.glb",
+  "bytes_raw": 69888,
+  "bytes": 28956,
+  "extensions": [
+    "EXT_meshopt_compression",
+    "KHR_mesh_quantization"
+  ],
+  "materials": [
+    "Palette",
+    "Glow"
+  ],
+  "pieces": {
+    "barrel": {
+      "triangles": 84,
+      "draw_calls": 1
+    },
+    "bridge": {
+      "triangles": 156,
+      "draw_calls": 1
+    },
+    "canal_lip": {
+      "triangles": 12,
+      "draw_calls": 1
+    },
+    "cart": {
+      "triangles": 104,
+      "draw_calls": 1
+    },
+    "crate": {
+      "triangles": 24,
+      "draw_calls": 1
+    },
+    "floor_a": {
+      "triangles": 60,
+      "draw_calls": 1
+    },
+    "floor_b": {
+      "triangles": 60,
+      "draw_calls": 1
+    },
+    "lantern_bulb": {
+      "triangles": 20,
+      "draw_calls": 1
+    },
+    "lantern_post": {
+      "triangles": 132,
+      "draw_calls": 1
+    },
+    "piling": {
+      "triangles": 60,
+      "draw_calls": 1
+    },
+    "stall": {
+      "triangles": 180,
+      "draw_calls": 1
+    }
+  },
+  "budgets": {
+    "draw_calls_on_screen": 150,
+    "triangles_on_screen": 150000,
+    "assets_mb_compressed": 6.0
+  }
+}
