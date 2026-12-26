@@ -23,7 +23,8 @@ changes in **how it looks**, and what **done** means. Weeks are estimates for pa
 **How it works.**
 - Sim v2 runs in Python and TypeScript, and the parity tests hold.
 - Tallow has a trained brain: BC + PPO, on 1,000 test maps. Its scores are on `/lab`.
-- The Shades are training as a MAPPO team: 3 seeds × (central critic, local critic).
+- The Shades have a trained team brain (Phase 5.4, 2026-12-26): both critics beat the hand-written Shades on the
+  test split, and the decentralised critic beats MAPPO's centralised one.
 
 **How it looks.**
 - `/play` is a grey-box 3D night.
@@ -39,7 +40,7 @@ changes in **how it looks**, and what **done** means. Weeks are estimates for pa
 | 5.1 ✅ | Shade obs amendment, 5-action policy nets in TS | — | Goldens regenerated, tests pass |
 | 5.2 ✅ | MAPPO trainer, Keeper population, Shade BC, eval script | — | 14 Shade tests pass |
 | 5.3 ✅ | — | First `/lab` page (Tallow), training status on home cards | Builds from `eval/results.json` |
-| 5.4 | Test evaluation: 300 nights per population | `/lab` Shades section | `eval/shades_results.json` written by `eval_shades.py`; `docs/TRAINING.md` Week 5 written from it; README updated |
+| 5.4 ✅ | Test evaluation: 300 nights per population | `/lab` Shades section | Done: both methods beat the hand-written Shades on train and held-out Keepers; the decentralised-critic ablation beats MAPPO by about 1.1 reward per night, the reverse of the hypothesis. Details in [`TRAINING.md`](TRAINING.md#week-5-the-shades-a-hunting-team) |
 
 ---
 
@@ -49,7 +50,7 @@ changes in **how it looks**, and what **done** means. Weeks are estimates for pa
 |---|---|---|---|
 | 6.1 ✅ | `/play` moves to **sim v2**, on one district (Canal Walk) | Same grey-box, new layout (height, bridges, tools) | A seeded night's state hash in the browser matches Python's |
 | 6.2 ✅ | **Trained Tallow in the browser** (race mode): the median PPO run, exported by `export_web_models.py` to `public/models/` with a sha256 manifest, checked again in the browser; scripted AI is the fallback | A "trained brain / scripted" badge | Done: three golden nights match torch on every action and tick hash, in Vitest and in a real browser. Smallest top-two logit gap on those nights: 0.0028. One decision takes about 0.5 ms (p50, Node), so it runs on the main thread: a Web Worker would add an async hand-off and a determinism risk to save under 2 ms of a 200 ms tick |
-| 6.2b | The trained Shades in the browser, once Phase 5.4 names the run to ship | The same badge for the Shades | The same parity check for 5-action Shade nets |
+| 6.2b | The trained Shades in the browser: Phase 5.4 names the ablation's median test run, `local_seed1` | The same badge for the Shades | The same parity check for 5-action Shade nets |
 | 6.3 ✅ | — | **Art direction lock**: the `/art` lighting test (two tone mappers side by side, three night phases, selective bloom, a palette probe measured in the browser) and written character sheets for the Keeper, Wick, Tallow and a Shade, with 3D blockouts | Done: Khronos PBR Neutral chosen over ACES and AgX, with reasons, numbers and screenshots in [`ART_DIRECTION.md`](ART_DIRECTION.md); `/play` uses it |
 | 6.4 ✅ | Static streets, bridges, stalls, lantern posts and carts in `/play` come from the kit, one instanced mesh per piece; grey-box is the fallback if the file fails to load | **Canal Walk kit** in Blender: a modular 1 m grid kit and a palette texture, exported as glTF and run through `gltf-transform` | Done: 11 pieces, 912 triangles, 29 KB with meshopt. In `/play` (seed 21, Chrome): 44 draw calls and 37.5k triangles a frame, against budgets of 150 and 150k. Details in [`ART_DIRECTION.md`](ART_DIRECTION.md#the-canal-walk-kit-phase-64) |
 | 6.5 ✅ | Characters in `/play` come from `characters.glb`, with grey-box as the fallback; motion never touches the sim | **Character models** with procedural animation (squash and stretch, Shades rising with ripples); role markers use shape plus colour | Done: six characters, each under its triangle target; race and co-op screenshots at game zoom in [`ART_DIRECTION.md`](ART_DIRECTION.md#characters-phase-65). 55.7 draw calls and 38.9k triangles a frame. Open: the Keeper's coat reads as brown at night (for 6.6) |

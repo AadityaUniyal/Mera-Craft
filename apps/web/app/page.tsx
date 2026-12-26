@@ -7,7 +7,13 @@ const CAST = [
     name: "Tallow",
     role: "Rival moth",
     brain: "PPO + self-play league, ranked on an Elo ladder of its own checkpoints",
-    status: "First brain trained (behaviour cloning + PPO); not in the playable build yet",
+    status: "First brain trained (behaviour cloning + PPO); plays in Race the Moth",
+  },
+  {
+    name: "The Shades",
+    role: "Hunting swarm",
+    brain: "One shared brain per Shade, trained as a team with multi-agent PPO",
+    status: "Team brain trained; beats the hand-written Shades on unseen maps; not in the playable build yet",
   },
   {
     name: "Wick",
@@ -66,7 +72,7 @@ export default function Home() {
 
       <section className="mx-auto max-w-5xl px-6 py-16">
         <h2 className="font-display text-3xl text-paleeye">Who shares the market with you</h2>
-        <div className="mt-8 grid gap-4 sm:grid-cols-3">
+        <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {CAST.map((c) => (
             <article key={c.name} className="rounded-2xl border border-paleeye/10 bg-night/60 p-5">
               <h3 className="font-display text-xl text-ember">{c.name}</h3>
@@ -82,7 +88,7 @@ export default function Home() {
         <div className="rounded-2xl border border-tallow/30 bg-teal/20 p-6">
           <h2 className="font-display text-2xl text-paleeye">The honesty rule</h2>
           <p className="mt-3 text-paleeye/80">
-            The playable build still runs scripted brains; trained agents are evaluated in the{" "}
+            The playable build runs one trained brain (Tallow, in Race the Moth) and scripted brains for everyone else; trained agents are evaluated in the{" "}
             <Link className="text-ember underline underline-offset-4" href="/lab/">
               lab
             </Link>{" "}

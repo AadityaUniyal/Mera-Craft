@@ -2,7 +2,7 @@
 
 **A 1–4 player browser game where every AI character, from villains to your partner, is trained, not scripted.**
 
-> 🚧 **In development: Week 4 of 14 done.** A grey-box night on one Canal Walk district is playable at `/play`. In *Race the Moth* you play against Tallow's trained brain (behaviour cloning, then PPO; the median of 5 runs), which beats a scripted Keeper on 67% of 1,000 unseen test maps but is still slightly behind the hand-written brain and ignores tools; see [`docs/TRAINING.md`](docs/TRAINING.md) and `/lab`. Every other character in `/play` (Wick, the Shades, Snuff, the Fence) is still the hand-written scripted baseline.
+> 🚧 **In development: Week 5 of 14 done** (Week 6 under way). One Canal Walk district is playable at `/play`, with Blender-built streets and characters. In *Race the Moth* you play against Tallow's trained brain (behaviour cloning, then PPO; the median of 5 runs), which beats a scripted Keeper on 67% of 1,000 unseen test maps but is still slightly behind the hand-written brain and ignores tools. The Shades now have a trained team brain that out-hunts the hand-written Shades on unseen maps and unseen Keepers; it is not in `/play` yet. See [`docs/TRAINING.md`](docs/TRAINING.md) and `/lab`. Wick, Snuff and the Fence are still the hand-written scripted baseline.
 
 Lanternfall is a browser game and, underneath, an end-to-end machine-learning project. Each dusk a drowned market rises from the flooded city of Vell, held up by its lanterns. You and up to three friends are Keepers who carry embers through canals, rooftops and alleys to keep it lit until dawn. Every other character is an AI with its own role and its own way of being trained:
 
@@ -78,6 +78,23 @@ From [`eval/results.json`](eval/results.json), written only by `training/scripts
 
 [`docs/TRAINING.md`](docs/TRAINING.md) covers the protocol, the failed pure-PPO pilot and what comes next.
 
+## Shades, Week 5 results (test split, 300 unseen maps per Keeper group)
+
+From [`eval/shades_results.json`](eval/shades_results.json), written only by `training/scripts/eval_shades.py`.
+Mean Shade reward per night (embers taken + 0.5 per drain) with 95% bootstrap CI; 3 runs per method.
+
+| Shade brain | Train Keepers | Held-out Keepers |
+|---|---|---|
+| Hand-written Shades | 7.52 [6.98, 8.05] | 7.85 [7.34, 8.42] |
+| Behaviour cloning only | 7.51 [6.99, 8.05] | 7.22 [6.74, 7.70] |
+| MAPPO (centralised critic) | 8.66 [8.09, 9.25] | 8.54 [8.00, 9.05] |
+| **Decentralised critic (ablation)** | **9.75 [9.19, 10.30]** | **9.72 [9.15, 10.26]** |
+
+- **Both trained methods beat the hand-written Shades**, also against Keepers they never trained with.
+- **The centralised critic did not help:** MAPPO minus the ablation is −1.09 [−1.47, −0.68] and
+  −1.18 [−1.56, −0.79] on identical nights. In this small setup (one district, 3 seeds) the simpler critic won;
+  the reasons are untested ([`docs/TRAINING.md`](docs/TRAINING.md#week-5-the-shades-a-hunting-team)).
+
 ## Run locally
 
 ```bash
@@ -105,7 +122,7 @@ apps/web/        Next.js static site: landing, /play, TypeScript sim twins (lib/
 training/        Python reference sim, Gymnasium env, PPO/BC training, evaluation, golden files, tests
 shared/golden/   Golden maps and rollouts both sims must reproduce
 worker/          Cloudflare Worker + D1 schema for opt-in run logging
-docs/            SIM_SPEC and SIM_SPEC_V2 (rules), TRAINING (Tallow), DATA (privacy), PLAYTEST, AUDIT (v0)
+docs/            SIM_SPEC and SIM_SPEC_V2 (rules), TRAINING (Tallow, Shades), DATA (privacy), PLAYTEST, AUDIT (v0)
 scripts/         CI guards (IP + honesty)
 GAME_PLAN.md     Full game + ML design
 ```
