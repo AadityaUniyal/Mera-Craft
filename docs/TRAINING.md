@@ -357,6 +357,28 @@ Per run, Shade reward (train / held-out): central 8.98 / 8.46, 8.11 / 7.90, 8.90
   9.74 / 9.88). Choosing among runs on test numbers uses the test split once more; it picks the median, not the
   best, to keep that bias small, the same median rule as Tallow.
 
+### In the browser (Phase 6.2b)
+
+The shipped Shades (`apps/web/public/models/shades-ppo.json`, local_seed1) sample their moves, as in the
+evaluation, but the browser cannot reproduce torch's random stream. They use a portable one instead: the
+project's Park–Miller `Rng` seeded from the map seed, and the same inverse-CDF sampler in Python
+(`lanternfall/v2/portable.py`) and TypeScript (`sampleAction`). That is the same distribution with a
+different random stream, so the test numbers above describe it only if the two samplers really play alike.
+
+- **Parity:** four golden nights (`shared/golden/v2/play_shades.json`; two race nights with the trained Tallow,
+  two co-op nights with Wick) match Python on every tick's state hash in Vitest, and race seed 21 also does
+  in Chrome. The smallest distance between a draw and a CDF boundary in those nights is 9.8e-5, about 100
+  times the forward pass's float error.
+- **Sampler check** (`training/scripts/check_shade_sampler.py` → `eval/shade_sampler_check.json`): the shipped
+  weights with each sampler on the same 1,000 *validation* nights (train Keepers). Shade reward 9.50
+  [9.11, 9.87] with torch's sampler and 9.88 [9.50, 10.27] with the portable one; paired difference
+  +0.38 [−0.003, +0.76]. The other four metrics' difference intervals all include zero. So
+  there is no evidence the browser Shades are weaker, but the check is not tight: the shade-reward interval
+  only just includes zero. Separately, 200,000 portable draws reproduce softmax frequencies within
+  4 standard deviations (`test_portable_sampler_frequencies_match_softmax`).
+- **Co-op mode is untested by the evaluation.** The Shades were trained and evaluated against two rival
+  Keepers; in co-op both Keepers are on one team (the human and scripted Wick).
+
 ### Limitations
 
 - **3 seeds per method** and one district. The method comparison is clear on these runs, not a general result

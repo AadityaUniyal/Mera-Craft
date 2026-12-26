@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS runs (
   human_score INTEGER NOT NULL,
   agent_score INTEGER NOT NULL,
   anon_id     TEXT    NOT NULL,          -- random UUID made in the player's browser on opt-in
+  shade_brain TEXT,                      -- record v3+: the Shade brain id; NULL (scripted Shades) for v1/v2
   verified    INTEGER NOT NULL DEFAULT 0 -- set to 1 by the offline replay check (BC data pipeline, Week 6)
 );
 CREATE UNIQUE INDEX IF NOT EXISTS runs_dedupe ON runs (anon_id, seed, mode, human);

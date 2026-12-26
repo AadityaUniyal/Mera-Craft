@@ -5,14 +5,15 @@
  *
  * One district (PLAY_LAYOUT). The human is lighter 0. Lighter 1 is controlled by an
  * AgentBrain (lib/game/agents.ts): the trained Tallow in race mode when its weights
- * loaded, otherwise the scripted baseline. Every other unit (Shades, thief, merchant)
- * uses the scripted cast, exactly as `Cast(sim, seed)` does in training/lanternfall/v2.
+ * loaded, otherwise the scripted baseline. The Shades are a ShadeBrain: the trained team
+ * when its weights loaded, otherwise the scripted team. Every other unit (thief, merchant,
+ * Wick in co-op) uses the scripted cast, exactly as `Cast(sim, seed)` does in training/lanternfall/v2.
  */
 
 import { Cast } from "../sim2/brains";
 import { ACT_INTERACT, ACT_PING, ACT_STAY, ACT_TOOL, SPEC, type Sim } from "../sim2/sim";
 import { buildRunRecord, type RunRecord } from "../runs/record";
-import { SCRIPTED_BRAIN, type AgentBrain } from "./agents";
+import { SCRIPTED_BRAIN, SCRIPTED_SHADES, type AgentBrain, type ShadeBrain } from "./agents";
 import { newPlaySim, type Mode } from "./play";
 
 export { PLAY_LAYOUT, newPlaySim, type Mode } from "./play";
@@ -44,6 +45,7 @@ export class GameSession {
   readonly mode: Mode;
   readonly seed: number;
   readonly brain: AgentBrain;
+  readonly shadeBrain: ShadeBrain;
   private readonly cast: Cast;
   private acc = 0;
   private heldDirs: number[] = []; // most recent last; values 1..4
@@ -60,10 +62,12 @@ export class GameSession {
   version = 0;
   lastEvents: { type: string; tick: number; lighter?: number }[] = [];
 
-  constructor(seed: number, mode: Mode, brain: AgentBrain = SCRIPTED_BRAIN) {
+  /** `shadeBrain` must be built for this night's seed (it owns the night's random stream). */
+  constructor(seed: number, mode: Mode, brain: AgentBrain = SCRIPTED_BRAIN, shadeBrain: ShadeBrain = SCRIPTED_SHADES) {
     this.seed = seed;
     this.mode = mode;
     this.brain = brain;
+    this.shadeBrain = shadeBrain;
     this.sim = newPlaySim(seed, mode);
     this.cast = new Cast(this.sim, seed);
     this.prev = snapshot(this.sim);
@@ -124,7 +128,8 @@ export class GameSession {
     const agent = this.brain.act(this.sim);
     if (agent !== null) over.set(1, agent);
     const a = this.cast.actions(this.sim, over);
-    const res = this.sim.step(a.lighters, a.shades, a.thief, a.merchant);
+    const shades = this.shadeBrain.act(this.sim) ?? a.shades;
+    const res = this.sim.step(a.lighters, shades, a.thief, a.merchant);
     this.humanActions.push(humanAction);
     this.agentActions.push(a.lighters[1]);
     const t = this.sim.tick;
@@ -156,6 +161,7 @@ export class GameSession {
       seed: this.seed,
       mode: this.mode,
       agentBrain: this.brain.id,
+      shadeBrain: this.shadeBrain.id,
       humanActions: this.humanActions,
       agentActions: this.agentActions,
       humanScore: this.humanScore(),

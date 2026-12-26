@@ -87,10 +87,10 @@ export async function handle(req: Request, env: Env, now = new Date()): Promise<
 
   const res = await env.DB.prepare(
     `INSERT OR IGNORE INTO runs
-       (received_at, record_v, spec, seed, mode, agent_brain, human, agent, human_score, agent_score, anon_id)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       (received_at, record_v, spec, seed, mode, agent_brain, human, agent, human_score, agent_score, anon_id, shade_brain)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   )
-    .bind(now.toISOString(), r.v, r.spec, r.seed, r.mode, r.agentBrain, r.human, r.agent, r.humanScore, r.agentScore, r.anonId)
+    .bind(now.toISOString(), r.v, r.spec, r.seed, r.mode, r.agentBrain, r.human, r.agent, r.humanScore, r.agentScore, r.anonId, r.shadeBrain ?? null)
     .run();
   const stored = (res.meta?.changes ?? 0) > 0;
   return json(env, stored ? 201 : 200, { stored, duplicate: !stored });

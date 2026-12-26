@@ -15,6 +15,11 @@ play_tallow.json does the same for race nights where lighter 1 is the trained Ta
 apps/web/public/models (manifest.json), acting greedily as NetPolicy does in evaluation. It also
 records the smallest gap between Tallow's top two logits over each night. The TypeScript forward
 pass matches torch to about 1e-6, not bit for bit, so a gap below that could flip an action.
+
+play_shades.json adds the trained Shades shipped in apps/web/public/models, sampled with the
+portable stream (lanternfall/v2/portable.py), in race nights (with the trained Tallow) and co-op
+nights (with scripted Wick). It records the smallest distance between a Shade's random draw and a
+CDF boundary, relative to the total mass; the same 1e-6 argument applies.
 """
 
 from __future__ import annotations
@@ -32,6 +37,7 @@ import torch  # noqa: E402
 
 from lanternfall.v2 import Cast, Sim, observe  # noqa: E402
 from lanternfall.v2.model import load_weights  # noqa: E402
+from lanternfall.v2.portable import SampledShades  # noqa: E402
 from lanternfall.v2.brains import ScriptedLighter  # noqa: E402
 from lanternfall.v2.sim import SPEC  # noqa: E402
 
@@ -42,6 +48,12 @@ NIGHTS = [
     {"seed": 21, "mode": "race"},
     {"seed": 22, "mode": "coop"},
     {"seed": 4711, "mode": "race"},
+    {"seed": 50003, "mode": "coop"},
+]
+SHADE_NIGHTS = [
+    {"seed": 21, "mode": "race"},
+    {"seed": 4711, "mode": "race"},
+    {"seed": 22, "mode": "coop"},
     {"seed": 50003, "mode": "coop"},
 ]
 TALLOW_NIGHTS = [
@@ -66,7 +78,7 @@ class Greedy:
         return int(torch.argmax(logits[0]).item())
 
 
-def night(cfg: dict, agent_brain: Greedy | None = None) -> dict:
+def night(cfg: dict, agent_brain: Greedy | None = None, shade_brain: SampledShades | None = None) -> dict:
     teams = [0, 0] if cfg["mode"] == "coop" else [0, 1]
     sim = Sim(cfg["seed"], 1, teams, True, True, PLAY_LAYOUT)
     cast = Cast(sim, cfg["seed"])
@@ -76,6 +88,8 @@ def night(cfg: dict, agent_brain: Greedy | None = None) -> dict:
         h = stand_in.act(sim, 0)
         over = {0: h} if agent_brain is None else {0: h, 1: agent_brain.act(sim)}
         la, sa, ta, ma = cast.actions(sim, over)
+        if shade_brain is not None:
+            sa = shade_brain.act(sim)
         sim.step(la, sa, ta, ma)
         human.append(h)
         agent.append(la[1])
@@ -101,10 +115,31 @@ def tallow_nights() -> dict:
     return {"spec": SPEC["version"], "layout": PLAY_LAYOUT, "brain": entry["id"], "sha256": entry["sha256"], "nights": nights}
 
 
+def shade_nights() -> dict:
+    man = json.loads((MODELS / "manifest.json").read_text(encoding="utf-8"))
+    tallow = next(b for b in man["brains"] if b["character"] == "tallow")
+    shades = next(b for b in man["brains"] if b["character"] == "shades")
+    tnet = load_weights(MODELS / tallow["file"])
+    snet = load_weights(MODELS / shades["file"])
+    nights = []
+    for c in SHADE_NIGHTS:
+        agent = Greedy(tnet) if c["mode"] == "race" else None
+        sb = SampledShades(snet, c["seed"])
+        row = night(c, agent, sb)
+        row["shade_draws"] = sb.draws
+        row["min_cdf_margin"] = float(f"{sb.min_margin:.3g}")
+        if agent is not None:
+            row["min_logit_gap"] = round(agent.min_gap, 6)
+        nights.append(row)
+    return {"spec": SPEC["version"], "layout": PLAY_LAYOUT, "brain": tallow["id"], "shade_brain": shades["id"],
+            "shade_sha256": shades["sha256"], "nights": nights}
+
+
 def build() -> dict:
     return {
         "play.json": {"spec": SPEC["version"], "layout": PLAY_LAYOUT, "nights": [night(c) for c in NIGHTS]},
         "play_tallow.json": tallow_nights(),
+        "play_shades.json": shade_nights(),
     }
 
 

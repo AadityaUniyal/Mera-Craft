@@ -114,14 +114,30 @@ describe("run records", () => {
     expect(replayRunRecord({ ...rec, agent })).toEqual({ ok: false, error: "agent action differs at tick 100" });
   });
 
+  it("writes version 3 with the scripted Shades by default", () => {
+    const rec = good();
+    expect(rec.v).toBe(3);
+    expect(rec.shadeBrain).toBe("scripted-shades@1");
+  });
+
+  it("still accepts and replays a version 2 record (scripted Shades implied)", () => {
+    const { shadeBrain: _drop, ...v2 } = { ...good(), v: 2 };
+    expect(_drop).toBe("scripted-shades@1");
+    expect(validateRunRecord(JSON.parse(JSON.stringify(v2)))).toMatchObject({ ok: true });
+    expect(replayRunRecord(v2 as RunRecord)).toEqual({ ok: true });
+  });
+
   const bad: [string, (r: RunRecord) => unknown][] = [
     ["extra field", (r) => ({ ...r, email: "a@b.c" })],
     ["wrong spec", (r) => ({ ...r, spec: "0.0.1" })],
     ["short night", (r) => ({ ...r, human: r.human.slice(1) })],
     ["bad action digit", (r) => ({ ...r, human: "8" + r.human.slice(1) })],
-    ["v1 spec on a v2 record", (r) => ({ ...r, spec: SPEC_V1.version })],
-    ["v1 brain on a v2 record", (r) => ({ ...r, agentBrain: "scripted@1" })],
+    ["v1 spec on a v3 record", (r) => ({ ...r, spec: SPEC_V1.version })],
+    ["v1 brain on a v3 record", (r) => ({ ...r, agentBrain: "scripted@1" })],
     ["unknown brain", (r) => ({ ...r, agentBrain: "ppo@99" })],
+    ["unknown shade brain", (r) => ({ ...r, shadeBrain: "shades-ppo@00000000" })],
+    ["v3 record without a shade brain", (r) => ({ ...r, shadeBrain: undefined })],
+    ["shade brain on a v2 record", (r) => ({ ...r, v: 2 })],
     ["negative score", (r) => ({ ...r, agentScore: -1 })],
     ["float seed", (r) => ({ ...r, seed: 1.5 })],
     ["non-uuid id", (r) => ({ ...r, anonId: "player-1" })],

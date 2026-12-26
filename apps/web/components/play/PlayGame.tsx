@@ -4,8 +4,8 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { bindKeyboard } from "@/lib/game/input";
-import { MANIFEST_BRAINS, SCRIPTED_BRAIN, type AgentBrain } from "@/lib/game/agents";
-import { loadShippedBrain } from "@/lib/game/loadBrain";
+import { MANIFEST_BRAINS, SCRIPTED_BRAIN, SCRIPTED_SHADES, netShadeBrain, type AgentBrain } from "@/lib/game/agents";
+import { loadShippedBrain, loadShippedNet, type ShippedNet } from "@/lib/game/loadBrain";
 import { GameSession, dailySeed, randomTrainSeed, type Mode } from "@/lib/game/session";
 import { getConsent, RUNS_ENDPOINT, setConsent, uploadRun, type UploadStatus } from "@/lib/runs/consent";
 import { SPEC } from "@/lib/sim2/sim";
@@ -40,10 +40,25 @@ const AGENT_NAME: Record<Mode, string> = { race: "Tallow", coop: "Wick" };
 const TALLOW_ENTRY = MANIFEST_BRAINS.find((b) => b.character === "tallow");
 
 type BrainState = { status: "loading" } | { status: "ready"; brain: AgentBrain } | { status: "failed"; error: string };
+type NetState = { status: "loading" } | { status: "ready"; shipped: ShippedNet } | { status: "failed"; error: string };
+
+function shadeBadge(session: GameSession, shades: NetState): { text: string; title: string } {
+  const e = shades.status === "ready" ? shades.shipped.entry : null;
+  if (session.shadeBrain.learned && e?.test.shade_reward && e.test.scripted_shade_reward) {
+    const r = e.test.shade_reward;
+    const b = e.test.scripted_shade_reward;
+    return {
+      text: "Shades: trained team brain",
+      title: `${e.id}, the median run of the better critic. On ${e.test.nights} test nights per Keeper group it scored ${r.train.toFixed(2)} / ${r.heldout.toFixed(2)} Shade reward a night (train / held-out Keepers) against ${b.train.toFixed(2)} / ${b.heldout.toFixed(2)} for the hand-written Shades; see /lab.`,
+    };
+  }
+  if (shades.status === "failed") return { text: "Shades: scripted · trained brain failed to load", title: shades.error };
+  return { text: "Shades: scripted", title: "The Shades in this night are the hand-written baseline." };
+}
 
 function brainBadge(session: GameSession, tallow: BrainState): { text: string; title: string } {
   const name = AGENT_NAME[session.mode];
-  if (session.brain.learned && TALLOW_ENTRY) {
+  if (session.brain.learned && TALLOW_ENTRY?.test.win_rate !== undefined) {
     const pct = Math.round(TALLOW_ENTRY.test.win_rate * 100);
     return {
       text: `${name}: trained brain (BC + PPO)`,
@@ -91,6 +106,7 @@ export default function PlayGame() {
   const [gameKey, setGameKey] = useState(0);
   const [touch, setTouch] = useState(false);
   const [tallow, setTallow] = useState<BrainState>({ status: "loading" });
+  const [shades, setShades] = useState<NetState>({ status: "loading" });
   const sessionRef = useRef<GameSession | null>(null);
 
   useEffect(() => {
@@ -103,6 +119,9 @@ export default function PlayGame() {
     loadShippedBrain("tallow", "Tallow")
       .then((brain) => live && setTallow({ status: "ready", brain }))
       .catch((e: unknown) => live && setTallow({ status: "failed", error: e instanceof Error ? e.message : String(e) }));
+    loadShippedNet("shades")
+      .then((shipped) => live && setShades({ status: "ready", shipped }))
+      .catch((e: unknown) => live && setShades({ status: "failed", error: e instanceof Error ? e.message : String(e) }));
     return () => {
       live = false;
     };
@@ -112,7 +131,10 @@ export default function PlayGame() {
     (seed: number, m: Mode) => {
       // Tallow's trained brain is a rival; co-op Wick stays scripted until Wick is trained (Week 9).
       const brain = m === "race" && tallow.status === "ready" ? tallow.brain : SCRIPTED_BRAIN;
-      const s = new GameSession(seed, m, brain);
+      // The trained Shades hunt in both modes; their random stream is seeded from this night's map seed.
+      const shadeBrain =
+        shades.status === "ready" ? netShadeBrain(shades.shipped.entry, shades.shipped.net, seed, "Shades") : SCRIPTED_SHADES;
+      const s = new GameSession(seed, m, brain, shadeBrain);
       sessionRef.current = s;
       if (process.env.NODE_ENV !== "production") (window as unknown as { __lf?: GameSession }).__lf = s; // dev-only debugging handle
       setSession(s);
@@ -120,7 +142,7 @@ export default function PlayGame() {
       setGameKey((k) => k + 1);
       setPhase("playing");
     },
-    [tallow],
+    [tallow, shades],
   );
 
   const seedFor = (choice: MapChoice): number =>
@@ -219,6 +241,14 @@ export default function PlayGame() {
               title={brainBadge(session, tallow).title}
             >
               {brainBadge(session, tallow).text}
+            </span>
+            <span
+              className={`ml-2 rounded-full border bg-ink/70 px-3 py-1 text-[11px] uppercase tracking-widest ${
+                session.shadeBrain.learned ? "border-haze/50 text-haze" : "border-paleeye/30 text-paleeye/80"
+              }`}
+              title={shadeBadge(session, shades).title}
+            >
+              {shadeBadge(session, shades).text}
             </span>
           </div>
         </div>
@@ -384,16 +414,23 @@ export default function PlayGame() {
               </span>
             </label>
 
-            {mode === "race" && (
-              <div className="mt-4 text-xs text-paleeye/60" aria-live="polite">
-                {tallow.status === "loading" && "Loading Tallow's trained brain…"}
-                {tallow.status === "ready" && "Tallow's trained brain is loaded (checked against its sha256)."}
-                {tallow.status === "failed" && "Tallow's trained brain did not load, so this night uses the scripted baseline."}
+            <div className="mt-4 space-y-1 text-xs text-paleeye/60" aria-live="polite">
+              {mode === "race" && (
+                <div>
+                  {tallow.status === "loading" && "Loading Tallow's trained brain…"}
+                  {tallow.status === "ready" && "Tallow's trained brain is loaded (checked against its sha256)."}
+                  {tallow.status === "failed" && "Tallow's trained brain did not load, so this night uses the scripted baseline."}
+                </div>
+              )}
+              <div>
+                {shades.status === "loading" && "Loading the Shades' trained brain…"}
+                {shades.status === "ready" && "The Shades' trained brain is loaded (checked against its sha256)."}
+                {shades.status === "failed" && "The Shades' trained brain did not load, so this night uses the scripted Shades."}
               </div>
-            )}
+            </div>
 
             <button
-              disabled={mode === "race" && tallow.status === "loading"}
+              disabled={(mode === "race" && tallow.status === "loading") || shades.status === "loading"}
               onClick={() => start(seedFor(mapChoice), mode)}
               className="mt-4 w-full rounded-full bg-ember py-3 font-semibold text-ink hover:brightness-110 disabled:opacity-50"
             >

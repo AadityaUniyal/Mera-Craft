@@ -209,7 +209,7 @@ export default function LabPage() {
           <a className="underline underline-offset-4 hover:text-ember" href={repoFile("docs/TRAINING.md")}>
             docs/TRAINING.md
           </a>
-          . Not in the playable build yet; the Shades in /play are still hand-written.
+          . The median run of the better method (local_seed1) hunts in /play since Phase 6.2b.
         </p>
       </section>
     </main>

@@ -10,6 +10,8 @@ cd worker
 npx wrangler login
 npx wrangler d1 create lanternfall-runs          # copy the database_id into wrangler.toml
 npx wrangler d1 execute lanternfall-runs --remote --file=schema.sql
+# only for a database created before Phase 6.2b (run records v3):
+# npx wrangler d1 execute lanternfall-runs --remote --file=migrations/0002_shade_brain.sql
 # set ALLOWED_ORIGIN in wrangler.toml to your Pages URL, e.g. https://lanternfall.pages.dev
 npx wrangler deploy
 ```

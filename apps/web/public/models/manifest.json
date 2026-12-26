@@ -22,6 +22,35 @@
         "win_rate": 0.67,
         "results_commit": "727d6c22b5466841f99b6652e39e623a40a5af06"
       }
+    },
+    {
+      "id": "shades-ppo@30775b76",
+      "character": "shades",
+      "role": "shade",
+      "mode": "race,coop",
+      "file": "shades-ppo.json",
+      "bytes": 1662201,
+      "sha256": "30775b760dbe99f6c9783f826251c962e4fd5f2fa445fa02ccd4d804b934ac21",
+      "n_actions": 5,
+      "greedy": false,
+      "sampler": "portable: Rng(brain_seed(seed, SLOT_SHADES)), inverse CDF (lanternfall/v2/portable.py)",
+      "source": "training/runs/shades/local_seed1/best.json",
+      "selection": "local critic (higher mean test Shade reward over populations), median of its 3 runs by that mean (eval/shades_results.json)",
+      "critic": "local",
+      "trained_steps": 400896,
+      "test": {
+        "split": "test",
+        "nights": 300,
+        "shade_reward": {
+          "train": 9.745,
+          "heldout": 9.883333333333333
+        },
+        "scripted_shade_reward": {
+          "train": 7.523333333333333,
+          "heldout": 7.85
+        },
+        "results_commit": "1ccb46634f14a17a5a835aadfdb8c9fe237920b8"
+      }
     }
   ]
 }

@@ -13,7 +13,7 @@ const CAST = [
     name: "The Shades",
     role: "Hunting swarm",
     brain: "One shared brain per Shade, trained as a team with multi-agent PPO",
-    status: "Team brain trained; beats the hand-written Shades on unseen maps; not in the playable build yet",
+    status: "Team brain trained; beats the hand-written Shades on unseen maps; hunts in both modes",
   },
   {
     name: "Wick",
@@ -88,7 +88,7 @@ export default function Home() {
         <div className="rounded-2xl border border-tallow/30 bg-teal/20 p-6">
           <h2 className="font-display text-2xl text-paleeye">The honesty rule</h2>
           <p className="mt-3 text-paleeye/80">
-            The playable build runs one trained brain (Tallow, in Race the Moth) and scripted brains for everyone else; trained agents are evaluated in the{" "}
+            The playable build runs two trained brains (Tallow in Race the Moth, and the Shades in both modes) and scripted brains for everyone else; trained agents are evaluated in the{" "}
             <Link className="text-ember underline underline-offset-4" href="/lab/">
               lab
             </Link>{" "}

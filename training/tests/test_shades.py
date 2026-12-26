@@ -167,3 +167,68 @@ def test_mappo_warm_start_and_critic_warmup_keep_the_actor(tmp_path):
     after = load_weights(tmp_path / "run" / "last.json")
     for (name, p0), (_, p1) in zip(init.named_parameters(), after.named_parameters()):
         assert torch.equal(p0, p1), name  # one update, all of it critic-only: the actor is untouched
+
+
+# ---- Phase 6.2b: portable Shade sampling (same cases as sampleAction in apps/web/lib/policy/policy.test.ts) ----
+
+def test_portable_sample_action_matches_the_typescript_cases():
+    import math
+
+    from lanternfall.v2.portable import sample_action
+
+    logits = [0.0, math.log(3), -math.inf, 0.0]  # probs 0.2, 0.6, 0, 0.2
+    for u, want in ((0, 0), (0.19, 0), (0.21, 1), (0.79, 1), (0.81, 3), (1, 3)):
+        assert sample_action(logits, u)[0] == want
+    counts = [0, 0, 0, 0]
+    for i in range(1000):
+        counts[sample_action(logits, (i + 0.5) / 1000)[0]] += 1
+    assert counts == [200, 600, 0, 200]
+    a, margin = sample_action(logits, 0.5)
+    assert a == 1 and abs(margin - 0.3) < 1e-12  # the CDF boundaries are 0.2 and 0.8; 0.5 is 0.3 from both
+
+
+def test_sampled_shades_is_deterministic_and_acts_only_for_shades_that_can():
+    from lanternfall.v2.model import PolicyNet
+    from lanternfall.v2.portable import SampledShades
+    from lanternfall.v2.shade_env import SHADE_ACTIONS, ShadeNight, TRAIN_POPULATION
+
+    torch.manual_seed(0)
+    net = PolicyNet(SHADE_ACTIONS)
+    runs = []
+    for _ in range(2):
+        night = ShadeNight(50001, TRAIN_POPULATION[0], 0)
+        ctrl = SampledShades(net, 50001)
+        acts = []
+        pending = night.begin()
+        while pending and len(acts) < 40:
+            a = ctrl(night)
+            assert len(a) == night.k
+            for j, s in enumerate(night.sim.shades):
+                if s.sated > 0:
+                    assert a[j] == 0
+            acts.append(a)
+            _, pending = night.decide(a)
+        runs.append((acts, ctrl.draws, night.sim.state_hash()))
+    assert runs[0] == runs[1]
+    assert runs[0][1] > 0
+
+
+def test_portable_sampler_frequencies_match_softmax():
+    """MINSTD draws through the inverse CDF reproduce softmax probabilities (200k draws, 5 actions)."""
+    import math
+
+    from lanternfall.sim import Rng
+    from lanternfall.v2.brains import SLOT_SHADES, brain_seed
+    from lanternfall.v2.portable import sample_action
+
+    logits = [0.3, -1.2, 2.0, 0.0, -0.5]
+    z = sum(math.exp(x) for x in logits)
+    probs = [math.exp(x) / z for x in logits]
+    rng = Rng(brain_seed(50001, SLOT_SHADES))
+    n = 200_000
+    counts = [0] * 5
+    for _ in range(n):
+        counts[sample_action(logits, rng.next() / Rng.M)[0]] += 1
+    for c, p in zip(counts, probs):
+        sd = math.sqrt(n * p * (1 - p))
+        assert abs(c - n * p) < 4 * sd, (counts, probs)
