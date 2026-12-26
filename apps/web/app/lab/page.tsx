@@ -59,7 +59,7 @@ export default function LabPage() {
         re-run the scripts and check them.
       </p>
 
-      <section className="mt-12 rounded-2xl border border-paleeye/10 bg-night/60 p-6">
+      <section id="tallow" className="mt-12 rounded-2xl border border-paleeye/10 bg-night/60 p-6">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="font-display text-3xl text-tallow">Tallow, the rival moth</h2>
           <span className="text-xs text-paleeye/50">
@@ -132,7 +132,7 @@ export default function LabPage() {
           . Plays in /play (Race the Moth) since Phase 6.2.
         </p>
       </section>
-      <section className="mt-10 rounded-2xl border border-paleeye/10 bg-night/60 p-6">
+      <section id="shades" className="mt-10 rounded-2xl border border-paleeye/10 bg-night/60 p-6">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="font-display text-3xl text-haze">The Shades, a hunting team</h2>
           <span className="text-xs text-paleeye/50">

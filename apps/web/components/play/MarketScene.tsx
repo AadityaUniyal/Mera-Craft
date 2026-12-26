@@ -11,8 +11,8 @@
  * have height 0. Canal Walk has no roofs, but other district types do.
  */
 
-import { Canvas, useFrame } from "@react-three/fiber";
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { QUALITY, type Quality } from "@/lib/game/feel";
 import { TOOL_COLOR } from "@/lib/game/palette";
@@ -540,7 +540,67 @@ function Driver({ session }: { session: GameSession }) {
   return null;
 }
 
-export default function MarketScene({ session, quality = "high" }: { session: GameSession; quality?: Quality }) {
+/**
+ * Compiles every shader before the first frame, without blocking the page where the browser
+ * supports parallel shader compilation (KHR_parallel_shader_compile). Rendering straight away
+ * links each program on first use, on the main thread: on a cold start that froze the home page
+ * for about a second, twice (once for the grey-box, again when the models arrived). It waits for
+ * the kit and the characters (or gives up on them after MODELS_WAIT_MS, keeping grey-box).
+ */
+const MODELS_WAIT_MS = 4000;
+function Precompile({ ready, onDone }: { ready: boolean; onDone: () => void }) {
+  const { gl, scene, camera } = useThree();
+  const done = useRef(onDone);
+  done.current = onDone;
+  const started = useRef(false);
+  useEffect(() => {
+    let live = true;
+    const run = () => {
+      if (started.current) return;
+      started.current = true;
+      // One animation frame lets React commit the model meshes into the scene first.
+      requestAnimationFrame(() => {
+        // three compiles only visible objects, so briefly show the ones that start hidden (flares,
+        // effects); compileAsync does its synchronous part before it returns.
+        const hidden: THREE.Object3D[] = [];
+        scene.traverse((o) => {
+          if (!o.visible) {
+            hidden.push(o);
+            o.visible = true;
+          }
+        });
+        const compiling = gl.compileAsync(scene, camera);
+        for (const o of hidden) o.visible = false;
+        void compiling.then(() => live && done.current());
+      });
+    };
+    if (ready) run();
+    const timer = window.setTimeout(run, MODELS_WAIT_MS);
+    return () => {
+      live = false;
+      window.clearTimeout(timer);
+    };
+  }, [ready, gl, scene, camera]);
+  return null;
+}
+
+export default function MarketScene({
+  session,
+  quality = "high",
+  active = true,
+  onCompiled,
+}: {
+  session: GameSession;
+  quality?: Quality;
+  /** When false the canvas stops drawing (the home hero, scrolled out of view). */
+  active?: boolean;
+  /**
+   * If given, every shader is compiled once the models are in (see Precompile), and this is
+   * called when that is done. Keep `active` false until then, or the first frame compiles them
+   * the slow way.
+   */
+  onCompiled?: () => void;
+}) {
   const agentColor = session.mode === "coop" ? C.wick : C.tallow;
   const kit = useKit();
   const chars = useCharacters();
@@ -548,6 +608,7 @@ export default function MarketScene({ session, quality = "high" }: { session: Ga
   return (
     <Canvas
       camera={{ fov: 40 }}
+      frameloop={active ? "always" : "never"}
       dpr={q.dpr}
       gl={{ toneMapping: THREE.NeutralToneMapping, antialias: q.antialias }}
       fallback={<div className="h-full w-full bg-night" />}
@@ -555,6 +616,7 @@ export default function MarketScene({ session, quality = "high" }: { session: Ga
       <color attach="background" args={[C.night]} />
       <fog attach="fog" args={[C.night, 40, 90]} />
       <CameraAndLights session={session} />
+      {onCompiled && <Precompile ready={kit !== null && chars !== null} onDone={onCompiled} />}
       <Driver session={session} />
       <Terrain session={session} dressed={kit !== null} />
       {kit && <KitDressing kit={kit} world={session.sim} roofLevel={ROOF} />}

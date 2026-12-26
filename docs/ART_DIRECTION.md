@@ -286,6 +286,62 @@ particles, which are one instanced mesh either way.
 the interval between frames, so it includes the sim, the brains and rendering together. The night was
 fast-forwarded, not played by hand. A slow phone is where Low matters, and it has not been measured.
 
+## Home hero (Phase 6.7)
+
+![The home page with the live hero, desktop](art/home-hero.jpg)
+
+The hero is not a video. [`components/HeroScene.tsx`](../apps/web/components/HeroScene.tsx) plays a race night
+in the visitor's browser with the `/play` renderer. Tallow and the Shades are the trained nets from
+`public/models`, loaded and checked against their sha256 as in `/play`. The Keeper has no player, so it is
+driven by the scripted stand-in from the Python golden files: a scripted lighter with 30% random actions
+([`lib/game/attract.ts`](../apps/web/lib/game/attract.ts)). The hero only plays seeds 21 and 4711, the race
+nights in `shared/golden/v2/play_shades.json`. `attract.test.ts` drives them through `GameSession.update`
+with uneven frame times, as a browser does, and every tick's state hash, both action strings and both
+scores match Python. A caption names each brain and shows the live scores and clock. If a net fails to load,
+the scripted brain plays and the caption says so.
+
+**Behaviour, checked in headless Chrome on the built site:**
+- The hero starts after the page's load event and an idle moment.
+- It stops drawing and ticking when scrolled out of view: the clock stayed at 2:36 for 3 s off screen and
+  moved on once back.
+- With `prefers-reduced-motion: reduce` it waits, paused at 3:00, until "Play the live night" is pressed.
+- Watched for a whole night: seed 21 ended Tallow 65, Keeper 36, the golden's final scores. About 5 s later
+  seed 4711 started on its own.
+- On a wide screen the board sits right of the title, with a gradient behind the text. On a phone, the
+  caption is smaller and the board sits behind the text.
+
+The cast cards link to the Tallow and Shades sections of `/lab` (new `#tallow` and `#shades` anchors). Their
+numbers are read from the model manifest, which `export_web_models.py` writes from the evaluation files.
+
+**Shader warm-up.** A first visit has no compiled shaders. three.js links each program the first time it
+draws with it, on the main thread, and that froze the page for about 1.1 s twice: once for the grey-box,
+and again when the models arrived. This was profiled on fresh Chrome profiles, unthrottled. Now
+`MarketScene` takes an `onCompiled` callback. The canvas stays paused until the kit and characters have
+loaded (or 4 s have passed). It then compiles every material, including the hidden ones, with
+`renderer.compileAsync`, which uses the browser's parallel shader compiler, and only then starts. Measured
+the same way, the blocking time over 50 ms in the first 25 s fell from about 2.5 s to about 1.1 s. What is
+left is creating the WebGL context and the first frame's uniform set-up. `/play` does not use the warm-up
+yet.
+
+**Lighthouse** ([`scripts/lighthouse_runs.mjs`](../scripts/lighthouse_runs.mjs), Lighthouse 13.9.1,
+results in [`eval/lighthouse.json`](../eval/lighthouse.json), 2026-12-26). The page is the static export,
+served locally. Each run uses a fresh profile and default settings, and the scores are the median of 3 runs.
+
+| | Performance | Accessibility | Best practices | SEO | LCP | TBT | CLS |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Mobile (emulated phone, 4× slower CPU) | 75 | 100 | 100 | 100 | 0.93 s | 1,289 ms | 0.003 |
+| Desktop | 99 | 100 | 100 | 100 | 0.26 s | 104 ms | 0.001 |
+
+Before the shader warm-up and the favicon, a single mobile run scored performance 68 with 10.4 s TBT,
+and a single desktop run scored 70. These were one run each, from the earlier build, and are not in the
+results file.
+
+**What these scores do not show.** Lighthouse measures loading. The hero starts after load and after its
+shaders compile, so much of its running cost can fall after Lighthouse stops measuring. The running cost is
+measured in the game-feel section above, in `/play`: about 9 ms a frame on High at DPR 2 on this laptop.
+Mobile performance (75) is held back by total blocking time. On Lighthouse's simulated phone, loading three.js
+and setting up the scene still blocks the main thread for about 1.3 s. No real phone has been measured.
+
 ## How to re-run the comparison
 
 ```

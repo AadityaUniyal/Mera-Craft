@@ -66,6 +66,11 @@ export class GameSession {
   hitstopMs = 0;
   /** Sim tick of the human's most recent catch, or -1; the renderer keys its shake on it. */
   lastCatchTick = -1;
+  /**
+   * When set, this picks lighter 0's action every tick instead of the keyboard (the home page's
+   * attract mode, lib/game/attract.ts). It is called once per tick, before the other brains.
+   */
+  autopilot: ((sim: Sim) => number) | null = null;
 
   /** `shadeBrain` must be built for this night's seed (it owns the night's random stream). */
   constructor(seed: number, mode: Mode, brain: AgentBrain = SCRIPTED_BRAIN, shadeBrain: ShadeBrain = SCRIPTED_SHADES) {
@@ -158,7 +163,7 @@ export class GameSession {
     this.acc += dt;
     while (this.acc >= TICK_MS && !this.sim.done && this.hitstopMs <= 0) {
       this.acc -= TICK_MS;
-      this.tick(this.nextHumanAction());
+      this.tick(this.autopilot ? this.autopilot(this.sim) : this.nextHumanAction());
     }
     this.alpha = this.sim.done ? 1 : Math.min(1, this.acc / TICK_MS);
   }
