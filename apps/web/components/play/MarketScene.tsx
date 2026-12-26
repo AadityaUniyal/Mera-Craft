@@ -11,14 +11,16 @@
  * have height 0. Canal Walk has no roofs, but other district types do.
  */
 
-import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { Canvas, useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
+import { QUALITY, type Quality } from "@/lib/game/feel";
 import { TOOL_COLOR } from "@/lib/game/palette";
 import type { GameSession, Pos } from "@/lib/game/session";
 import { BLOCK, BRIDGE, FLOOR, LADDER, RAMP, ROOF, SPEC, VOID, WATER } from "@/lib/sim2/sim";
 import { C, ROOF_Y, interp, unitY, useBoard } from "./board";
 import { FenceModel, KeeperModel, ShadesModel, SnuffModel, TallowModel, WickModel } from "./Characters";
+import { CameraAndLights, Embers } from "./Fx";
 import { KitDressing, useCharacters, useKit, type Kit } from "./Kit";
 
 function Terrain({ session, dressed }: { session: GameSession; dressed: boolean }) {
@@ -538,48 +540,38 @@ function Driver({ session }: { session: GameSession }) {
   return null;
 }
 
-function CameraRig({ size: boardSize }: { size: number }) {
-  const { camera, size } = useThree();
-  useLayoutEffect(() => {
-    const aspect = size.width / Math.max(1, size.height);
-    // Fit the whole board: wider screens need less distance than tall ones.
-    const k = boardSize / 24;
-    const dist = (aspect < 1.2 ? 40 / Math.max(aspect, 0.55) : 36) * k;
-    camera.position.set(0, dist * 0.86, dist * 0.5);
-    camera.lookAt(0, 0, 0.6);
-  }, [camera, size, boardSize]);
-  return null;
-}
-
-export default function MarketScene({ session }: { session: GameSession }) {
+export default function MarketScene({ session, quality = "high" }: { session: GameSession; quality?: Quality }) {
   const agentColor = session.mode === "coop" ? C.wick : C.tallow;
   const kit = useKit();
   const chars = useCharacters();
+  const q = QUALITY[quality];
   return (
     <Canvas
       camera={{ fov: 40 }}
-      dpr={[1, 2]}
-      gl={{ toneMapping: THREE.NeutralToneMapping }}
+      dpr={q.dpr}
+      gl={{ toneMapping: THREE.NeutralToneMapping, antialias: q.antialias }}
       fallback={<div className="h-full w-full bg-night" />}
     >
       <color attach="background" args={[C.night]} />
       <fog attach="fog" args={[C.night, 40, 90]} />
-      <hemisphereLight args={["#E58FA0", "#2b2742", 1.1]} />
-      <ambientLight intensity={0.25} color="#a99be6" />
-      <directionalLight position={[-6, 12, 4]} intensity={0.9} color="#c9bfff" />
-      <CameraRig size={session.sim.size} />
+      <CameraAndLights session={session} />
       <Driver session={session} />
       <Terrain session={session} dressed={kit !== null} />
       {kit && <KitDressing kit={kit} world={session.sim} roofLevel={ROOF} />}
       <Lanterns session={session} kit={kit} />
       <Carts session={session} dressed={kit !== null} />
       <Timed session={session} />
+      <Embers session={session} quality={quality} />
       {chars ? (
         <>
           <FenceModel session={session} chars={chars} />
           <SnuffModel session={session} chars={chars} />
-          <KeeperModel session={session} chars={chars} />
-          {session.mode === "coop" ? <WickModel session={session} chars={chars} /> : <TallowModel session={session} chars={chars} />}
+          <KeeperModel session={session} chars={chars} lights={q.characterLights} />
+          {session.mode === "coop" ? (
+            <WickModel session={session} chars={chars} lights={q.characterLights} />
+          ) : (
+            <TallowModel session={session} chars={chars} lights={q.characterLights} />
+          )}
           <ShadesModel session={session} chars={chars} />
         </>
       ) : (

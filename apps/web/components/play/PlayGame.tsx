@@ -10,13 +10,15 @@ import { GameSession, dailySeed, randomTrainSeed, type Mode } from "@/lib/game/s
 import { getConsent, RUNS_ENDPOINT, setConsent, uploadRun, type UploadStatus } from "@/lib/runs/consent";
 import { SPEC } from "@/lib/sim2/sim";
 import { TOOL_COLOR } from "@/lib/game/palette";
+import { DAWN_PANEL_DELAY_MS, QUALITY_KEY, lanternTally, readQuality, type Quality } from "@/lib/game/feel";
 
 const MarketScene = dynamic(() => import("./MarketScene"), {
   ssr: false,
   loading: () => <div className="h-full w-full bg-night" aria-hidden />,
 });
 
-type Phase = "menu" | "playing" | "paused" | "dawn";
+// "sunrise": the night is over and the camera is moving; the dawn card follows after DAWN_PANEL_DELAY_MS.
+type Phase = "menu" | "playing" | "paused" | "sunrise" | "dawn";
 type MapChoice = "daily" | "random" | "url";
 
 interface Hud {
@@ -31,6 +33,35 @@ interface Hud {
   offer: number;
   price: number;
   nearFence: boolean;
+  lit: number;
+  rivalLit: number;
+  dark: number;
+}
+
+function readStoredQuality(): Quality {
+  try {
+    return readQuality(window.localStorage);
+  } catch {
+    return "high"; // storage blocked (private mode, sandboxed frame)
+  }
+}
+
+function QualityToggle({ quality, onChange }: { quality: Quality; onChange: (q: Quality) => void }) {
+  return (
+    <div className="flex items-center justify-center gap-2 text-xs">
+      <span className="uppercase tracking-widest text-paleeye/60">Graphics</span>
+      {(["high", "low"] as const).map((q) => (
+        <button
+          key={q}
+          onClick={() => onChange(q)}
+          aria-pressed={quality === q}
+          className={`rounded-full border px-3 py-1 ${quality === q ? "border-ember text-ember" : "border-paleeye/20"}`}
+        >
+          {q === "high" ? "High" : "Low (faster)"}
+        </button>
+      ))}
+    </div>
+  );
 }
 
 const TOOL_NAME = SPEC.tools.names.map((n) => n[0].toUpperCase() + n.slice(1));
@@ -107,6 +138,7 @@ export default function PlayGame() {
   const [touch, setTouch] = useState(false);
   const [tallow, setTallow] = useState<BrainState>({ status: "loading" });
   const [shades, setShades] = useState<NetState>({ status: "loading" });
+  const [quality, setQuality] = useState<Quality>("high");
   const sessionRef = useRef<GameSession | null>(null);
 
   useEffect(() => {
@@ -114,6 +146,7 @@ export default function PlayGame() {
     setUrlSeed(s);
     if (s !== null) setMapChoice("url");
     setShare(getConsent());
+    setQuality(readStoredQuality());
     setTouch(window.matchMedia("(pointer: coarse)").matches);
     let live = true;
     loadShippedBrain("tallow", "Tallow")
@@ -145,6 +178,15 @@ export default function PlayGame() {
     [tallow, shades],
   );
 
+  const changeQuality = useCallback((q: Quality) => {
+    setQuality(q);
+    try {
+      window.localStorage.setItem(QUALITY_KEY, q);
+    } catch {
+      // storage blocked: the choice lasts for this page only
+    }
+  }, []);
+
   const seedFor = (choice: MapChoice): number =>
     choice === "url" && urlSeed !== null ? urlSeed : choice === "daily" ? dailySeed() : randomTrainSeed();
 
@@ -165,9 +207,11 @@ export default function PlayGame() {
   // HUD refresh at 10 Hz, and the end-of-night transition.
   useEffect(() => {
     if (!session) return;
+    let dawnTimer = 0;
     const id = window.setInterval(() => {
       const me = session.sim.lighters[0];
       const fence = session.sim.merchant;
+      const tally = lanternTally(session.sim.lanterns, me.team);
       setHud({
         ticksLeft: SPEC.ticks_per_night - session.sim.tick,
         carry: me.carry,
@@ -180,14 +224,22 @@ export default function PlayGame() {
         offer: fence ? fence.offer : 0,
         price: fence ? fence.price : 0,
         nearFence: fence !== null && Math.abs(fence.x - me.x) + Math.abs(fence.y - me.y) <= 1,
+        lit: tally.mine,
+        rivalLit: tally.rival,
+        dark: tally.dark,
       });
       if (session.done) {
         window.clearInterval(id);
-        setPhase("dawn");
+        // Let the dawn camera move play before the result card covers the market.
+        setPhase("sunrise");
+        dawnTimer = window.setTimeout(() => setPhase("dawn"), DAWN_PANEL_DELAY_MS);
         void uploadRun((anon) => session.toRecord(anon)).then(setUpload);
       }
     }, 100);
-    return () => window.clearInterval(id);
+    return () => {
+      window.clearInterval(id);
+      window.clearTimeout(dawnTimer);
+    };
   }, [session]);
 
   const onShareChange = (yes: boolean) => {
@@ -210,7 +262,9 @@ export default function PlayGame() {
     <div className="relative h-[100dvh] w-full select-none overflow-hidden bg-night text-paleeye">
       {session && (
         <div className="absolute inset-0">
-          <MarketScene key={gameKey} session={session} />
+          {/* Antialiasing is fixed when the WebGL context is made, so a quality change remounts the canvas.
+              The game state lives in the session, not the scene, so the night carries on. */}
+          <MarketScene key={`${gameKey}-${quality}`} session={session} quality={quality} />
         </div>
       )}
 
@@ -220,6 +274,11 @@ export default function PlayGame() {
           <div className="rounded-2xl bg-ink/70 px-4 py-2 backdrop-blur">
             <div className="text-xs uppercase tracking-widest text-paleeye/60">Until dawn</div>
             <div className="font-display text-3xl tabular-nums">{clock}</div>
+            <div className="mt-1 text-xs tabular-nums text-paleeye/70" aria-label="Lanterns lit">
+              <span className="text-ember">{hud.lit} {session.mode === "coop" ? "lit" : "yours"}</span>
+              {session.mode === "race" && <span className="text-tallow"> · {hud.rivalLit} Tallow</span>}
+              <span> · {hud.dark} dark</span>
+            </div>
           </div>
           <div className="flex gap-3">
             <div className="rounded-2xl bg-ink/70 px-4 py-2 text-center backdrop-blur">
@@ -429,6 +488,10 @@ export default function PlayGame() {
               </div>
             </div>
 
+            <div className="mt-4">
+              <QualityToggle quality={quality} onChange={changeQuality} />
+            </div>
+
             <button
               disabled={(mode === "race" && tallow.status === "loading") || shades.status === "loading"}
               onClick={() => start(seedFor(mapChoice), mode)}
@@ -454,6 +517,7 @@ export default function PlayGame() {
             <button onClick={togglePause} className="w-48 rounded-full bg-ember py-2 font-semibold text-ink">
               Resume
             </button>
+            <QualityToggle quality={quality} onChange={changeQuality} />
             <button
               onClick={() => {
                 setSession(null);

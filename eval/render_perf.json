@@ -1,0 +1,89 @@
+{
+  "script": "scripts/fps_probe.mjs",
+  "runs": [
+    {
+      "label": "high_vsync_dpr1",
+      "quality": "high",
+      "gl": {
+        "renderer": "ANGLE (Intel, Intel(R) UHD Graphics (0x0000A7A8) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "w": 1262,
+        "h": 624,
+        "dpr": 1,
+        "aa": true,
+        "tick": 359
+      },
+      "frames": 600,
+      "fps_p50": 59.9,
+      "frame_ms_p50": 16.7,
+      "frame_ms_p95": 16.8,
+      "draw_calls_p50": 60,
+      "triangles_p50": 45400,
+      "seconds": 10,
+      "seed": 21,
+      "from_tick": 300
+    },
+    {
+      "label": "low_vsync_dpr1",
+      "quality": "low",
+      "gl": {
+        "renderer": "ANGLE (Intel, Intel(R) UHD Graphics (0x0000A7A8) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "w": 1262,
+        "h": 624,
+        "dpr": 1,
+        "aa": false,
+        "tick": 360
+      },
+      "frames": 600,
+      "fps_p50": 59.9,
+      "frame_ms_p50": 16.7,
+      "frame_ms_p95": 16.8,
+      "draw_calls_p50": 60,
+      "triangles_p50": 40280,
+      "seconds": 10,
+      "seed": 21,
+      "from_tick": 300
+    },
+    {
+      "label": "high_uncapped_dpr2",
+      "quality": "high",
+      "gl": {
+        "renderer": "ANGLE (Intel, Intel(R) UHD Graphics (0x0000A7A8) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "w": 2524,
+        "h": 1248,
+        "dpr": 2,
+        "aa": true,
+        "tick": 359
+      },
+      "frames": 1016,
+      "fps_p50": 107.5,
+      "frame_ms_p50": 9.3,
+      "frame_ms_p95": 12.6,
+      "draw_calls_p50": 60,
+      "triangles_p50": 45400,
+      "seconds": 10,
+      "seed": 21,
+      "from_tick": 300
+    },
+    {
+      "label": "low_uncapped_dpr2",
+      "quality": "low",
+      "gl": {
+        "renderer": "ANGLE (Intel, Intel(R) UHD Graphics (0x0000A7A8) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "w": 1262,
+        "h": 624,
+        "dpr": 2,
+        "aa": false,
+        "tick": 359
+      },
+      "frames": 2947,
+      "fps_p50": 303,
+      "frame_ms_p50": 3.3,
+      "frame_ms_p95": 6,
+      "draw_calls_p50": 60,
+      "triangles_p50": 40280,
+      "seconds": 10,
+      "seed": 21,
+      "from_tick": 300
+    }
+  ]
+}

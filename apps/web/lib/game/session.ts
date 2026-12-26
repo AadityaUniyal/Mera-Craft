@@ -14,6 +14,7 @@ import { Cast } from "../sim2/brains";
 import { ACT_INTERACT, ACT_PING, ACT_STAY, ACT_TOOL, SPEC, type Sim } from "../sim2/sim";
 import { buildRunRecord, type RunRecord } from "../runs/record";
 import { SCRIPTED_BRAIN, SCRIPTED_SHADES, type AgentBrain, type ShadeBrain } from "./agents";
+import { HITSTOP_MS } from "./feel";
 import { newPlaySim, type Mode } from "./play";
 
 export { PLAY_LAYOUT, newPlaySim, type Mode } from "./play";
@@ -61,6 +62,10 @@ export class GameSession {
   /** Increases every tick; lets UI subscribers know something changed. */
   version = 0;
   lastEvents: { type: string; tick: number; lighter?: number }[] = [];
+  /** Wall-clock milliseconds still to wait before the next tick (hitstop after the human is caught). */
+  hitstopMs = 0;
+  /** Sim tick of the human's most recent catch, or -1; the renderer keys its shake on it. */
+  lastCatchTick = -1;
 
   /** `shadeBrain` must be built for this night's seed (it owns the night's random stream). */
   constructor(seed: number, mode: Mode, brain: AgentBrain = SCRIPTED_BRAIN, shadeBrain: ShadeBrain = SCRIPTED_SHADES) {
@@ -134,18 +139,28 @@ export class GameSession {
     this.agentActions.push(a.lighters[1]);
     const t = this.sim.tick;
     this.lastEvents = res.events.map((e) => ({ type: e.type, tick: t, lighter: "lighter" in e ? e.lighter : undefined }));
+    if (res.events.some((e) => e.type === "caught" && e.lighter === 0)) {
+      this.hitstopMs = HITSTOP_MS;
+      this.lastCatchTick = t;
+    }
     this.version++;
   }
 
   /** Call once per animation frame. */
   update(dtMs: number): void {
     if (this.paused || this.sim.done) return;
-    this.acc += Math.min(dtMs, TICK_MS * MAX_CATCHUP_TICKS);
-    while (this.acc >= TICK_MS && !this.sim.done) {
+    let dt = Math.min(dtMs, TICK_MS * MAX_CATCHUP_TICKS);
+    if (this.hitstopMs > 0) {
+      const wait = Math.min(dt, this.hitstopMs);
+      this.hitstopMs -= wait;
+      dt -= wait;
+    }
+    this.acc += dt;
+    while (this.acc >= TICK_MS && !this.sim.done && this.hitstopMs <= 0) {
       this.acc -= TICK_MS;
       this.tick(this.nextHumanAction());
     }
-    this.alpha = this.sim.done ? 1 : this.acc / TICK_MS;
+    this.alpha = this.sim.done ? 1 : Math.min(1, this.acc / TICK_MS);
   }
 
   humanScore(): number {

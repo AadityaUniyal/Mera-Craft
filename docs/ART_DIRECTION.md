@@ -223,6 +223,69 @@ you find the Keeper mostly by its ring and lantern. 6.6 should look at this toge
 streets. There is no close-up "turnaround" of the models yet; `/art` still shows the 6.3 primitive
 blockouts.
 
+## Game feel (Phase 6.6)
+
+![/play mid-night on High, seed 21, race mode](art/play-feel-night.jpg)
+
+All the timing and curves live in [`lib/game/feel.ts`](../apps/web/lib/game/feel.ts) as pure functions,
+tested in `feel.test.ts`. The effects are drawn by [`components/play/Fx.tsx`](../apps/web/components/play/Fx.tsx).
+Only one of them touches the game loop, and it is the hitstop.
+
+| Effect | What it does | Numbers |
+|---|---|---|
+| Hitstop | When a Shade catches the Keeper, the session holds the next tick for a moment | 120 ms, taken from frame time before any tick runs; the tick sequence and hashes are unchanged (tested against the golden night) |
+| Camera shake | A decaying shake on the same catch | 0.35 s, 0.18 world units at the start |
+| Lantern flare | A ring and a burst of 10 embers when a lantern gets brighter | 0.6 s |
+| Catch scatter | 14 embers fly off the caught lighter | from a pool that never allocates; the oldest ember is reused when it is full |
+| Ambient embers | Embers drift off lit lanterns before dawn | High only |
+| Dawn | The camera eases lower and closer while the lights and fog blend from the night grade to dawn; the result card waits until the move has played | 3 s move; card after 2.2 s (measured 2,250 ms in the browser) |
+| HUD | Under the clock: lanterns lit by you, by Tallow (race) and dark | from `lanternTally`, refreshed at 10 Hz |
+
+Effect randomness comes from its own xorshift generator (`fxRandom`), never from the sim's streams, so
+effects cannot change a replay.
+
+**Night grade fixes from 6.5.** The Keeper's coat gets a white emissive lift over its palette texture
+(0.35), so it reads amber, not brown, under the night grade. The hemisphere light's ground colour is
+raised to `#3a3560` at intensity 1.25, so the streets are less black. Wick now stands on a double ring,
+so in co-op the Keeper and Wick differ by marker shape as well as body shape.
+
+**Quality presets.** A Graphics switch on the start menu and the pause card picks High or Low. The choice is
+kept in `localStorage` (`lanternfall.quality`).
+
+| | High | Low |
+|---|---|---|
+| Device pixel ratio | 1–2 | 1 |
+| Antialiasing | on | off |
+| Ember pool | 320 | 64 |
+| Ambient embers | on | off |
+| Character point lights | on | off |
+
+Antialiasing is fixed when the WebGL context is made, so changing quality remounts the canvas. The night
+itself lives in the session, so it carries on.
+
+**Measured** ([`scripts/fps_probe.mjs`](../scripts/fps_probe.mjs), results in
+[`eval/render_perf.json`](../eval/render_perf.json), 2026-12-26). The probe plays seed 21 in race mode
+and fast-forwards to tick 300, so lanterns are lit. It then records requestAnimationFrame intervals, draw
+calls and triangles for 10 s. The browser is headless Chrome on this laptop's integrated GPU
+(ANGLE (Intel, Intel(R) UHD Graphics (0x0000A7A8) Direct3D11 vs_5_0 ps_5_0, D3D11)), with a 1280×720 window.
+
+| Run | Canvas | fps p50 | Frame ms p50 / p95 | Draw calls | Triangles |
+|---|---|---:|---:|---:|---:|
+| High, vsync, DPR 1 | 1262×624 | 59.9 | 16.7 / 16.8 | 60 | 45,400 |
+| Low, vsync, DPR 1 | 1262×624 | 59.9 | 16.7 / 16.8 | 60 | 40,280 |
+| High, uncapped, DPR 2 | 2524×1248 | 107.5 | 9.3 / 12.6 | 60 | 45,400 |
+| Low, uncapped, DPR 2 | 1262×624 | 303 | 3.3 / 6 | 60 | 40,280 |
+
+With vsync on, both presets sit at the display's 60 Hz, which hides any difference between them. The
+uncapped runs show the headroom: at DPR 2, High uses about 9.3 ms of a 16.7 ms frame. Low
+is about 2.8× faster, mostly because it renders a quarter
+of the pixels. The two presets have the same draw calls: Low removes lights, which cost shader time, and
+particles, which are one instanced mesh either way.
+
+**Limits.** This is one machine with no phone, and headless Chrome, not a visible window. The frame time is
+the interval between frames, so it includes the sim, the brains and rendering together. The night was
+fast-forwarded, not played by hand. A slow phone is where Low matters, and it has not been measured.
+
 ## How to re-run the comparison
 
 ```

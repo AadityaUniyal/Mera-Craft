@@ -57,14 +57,39 @@ function useMover() {
   };
 }
 
-/** Ground ring in a team colour under a lighter. */
-function RoleRing({ color }: { color: string }) {
+/**
+ * Ground ring in a team colour under a lighter. `double` draws two thin rings instead of one solid
+ * ring, so Wick (orange) reads apart from the Keeper (amber) by shape as well as colour.
+ */
+function RoleRing({ color, double = false }: { color: string; double?: boolean }) {
+  const bands: [number, number][] = double
+    ? [
+        [0.3, 0.35],
+        [0.42, 0.47],
+      ]
+    : [[0.34, 0.44]];
   return (
-    <mesh position={[0, 0.015, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-      <ringGeometry args={[0.34, 0.44, 24]} />
-      <meshBasicMaterial color={color} transparent opacity={0.75} toneMapped={false} depthWrite={false} />
-    </mesh>
+    <>
+      {bands.map(([a, b]) => (
+        <mesh key={a} position={[0, 0.015, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+          <ringGeometry args={[a, b, 24]} />
+          <meshBasicMaterial color={color} transparent opacity={0.8} toneMapped={false} depthWrite={false} />
+        </mesh>
+      ))}
+    </>
   );
+}
+
+/**
+ * A copy of a palette material that also glows faintly in its own colours, so a character's
+ * coat keeps its hue at night instead of sinking to brown (the 6.5 note on the Keeper).
+ */
+function nightLift(src: THREE.Material, k: number): THREE.Material {
+  const m = (src as THREE.MeshStandardMaterial).clone();
+  m.emissive = new THREE.Color("#ffffff");
+  m.emissiveMap = m.map;
+  m.emissiveIntensity = k;
+  return m;
 }
 
 /** Carried embers above the head and the held tool at the hip (same as the grey-box). */
@@ -109,13 +134,14 @@ function useLighterBits(session: GameSession, index: number) {
   return { carry, tool, sync };
 }
 
-export function KeeperModel({ session, chars }: { session: GameSession; chars: Characters }) {
+export function KeeperModel({ session, chars, lights = true }: { session: GameSession; chars: Characters; lights?: boolean }) {
   const board = useBoard(session);
   const root = useRef<THREE.Group>(null);
   const body = useRef<THREE.Group>(null);
   const move = useMover();
   const bits = useLighterBits(session, 0);
   const bulb = useMemo(() => glowMaterial(chars.keeper_bulb.material, C.keeper, 2.5), [chars]);
+  const coat = useMemo(() => nightLift(chars.keeper.material, 0.35), [chars]);
   useFrame(({ clock }, dt) => {
     const lt = bits.sync();
     if (!root.current || !body.current) return;
@@ -129,16 +155,16 @@ export function KeeperModel({ session, chars }: { session: GameSession; chars: C
     <group ref={root}>
       <RoleRing color={C.keeper} />
       <group ref={body}>
-        <mesh geometry={chars.keeper.geometry} material={chars.keeper.material} />
+        <mesh geometry={chars.keeper.geometry} material={coat} />
         <mesh geometry={chars.keeper_bulb.geometry} material={bulb} />
-        <pointLight position={[0.38, 0.95, 0]} color={C.keeper} intensity={1.2} distance={2.5} />
+        {lights && <pointLight position={[0.38, 0.95, 0]} color={C.keeper} intensity={1.2} distance={2.5} />}
       </group>
       <Carried carry={bits.carry} tool={bits.tool} top={1.1} />
     </group>
   );
 }
 
-export function WickModel({ session, chars }: { session: GameSession; chars: Characters }) {
+export function WickModel({ session, chars, lights = true }: { session: GameSession; chars: Characters; lights?: boolean }) {
   const board = useBoard(session);
   const root = useRef<THREE.Group>(null);
   const body = useRef<THREE.Group>(null);
@@ -162,14 +188,14 @@ export function WickModel({ session, chars }: { session: GameSession; chars: Cha
   });
   return (
     <group ref={root}>
-      <RoleRing color={C.wick} />
+      <RoleRing color={C.wick} double />
       <group ref={body}>
         <mesh geometry={chars.wick.geometry} material={chars.wick.material} />
         {/* The flame pivots at the wick's tip (y 0.5). */}
         <group ref={flame} position={[0, 0.5, 0]}>
           <mesh position={[0, -0.5, 0]} geometry={chars.wick_flame.geometry} material={fire} />
         </group>
-        <pointLight position={[0, 0.7, 0]} color={C.wick} intensity={1} distance={2.2} />
+        {lights && <pointLight position={[0, 0.7, 0]} color={C.wick} intensity={1} distance={2.2} />}
       </group>
       <Carried carry={bits.carry} tool={bits.tool} top={0.75} />
     </group>
@@ -183,7 +209,7 @@ const WINGS: { side: 1 | -1; pos: [number, number, number]; size: number; phase:
   { side: -1, pos: [-0.07, 0.0, -0.1], size: 0.75, phase: 0.5 },
 ];
 
-export function TallowModel({ session, chars }: { session: GameSession; chars: Characters }) {
+export function TallowModel({ session, chars, lights = true }: { session: GameSession; chars: Characters; lights?: boolean }) {
   const board = useBoard(session);
   const root = useRef<THREE.Group>(null);
   const body = useRef<THREE.Group>(null);
@@ -232,7 +258,7 @@ export function TallowModel({ session, chars }: { session: GameSession; chars: C
             />
           </group>
         ))}
-        <pointLight position={[0, 0.2, 0]} color={C.tallow} intensity={0.8} distance={2.2} />
+        {lights && <pointLight position={[0, 0.2, 0]} color={C.tallow} intensity={0.8} distance={2.2} />}
       </group>
       <Carried carry={bits.carry} tool={bits.tool} top={0.6} />
     </group>
