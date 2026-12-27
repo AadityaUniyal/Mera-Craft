@@ -20,7 +20,7 @@ export default function LockstepOverlay({ name, peer }: { name: string; peer: Lo
     ["hash checks", `${s.checksOk} ok · every ${HASH_EVERY} ticks`],
     ["last check", s.lastCheck < 0 ? "none yet" : `tick ${s.lastCheck}`],
   ];
-  if (peer.isHost) rows.push(["inputs refused", String(s.rejected)]);
+  if (peer.isHost) rows.push(["messages refused", String(s.rejected)]);
   return (
     <div className="rounded-md border border-paleeye/15 bg-ink/80 p-3 font-mono text-xs text-paleeye/80" aria-live="polite">
       <div className="mb-2 flex items-center justify-between">

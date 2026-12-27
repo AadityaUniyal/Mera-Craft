@@ -52,11 +52,36 @@ export type Msg =
   | { k: "fr"; f: Frame }
   | { k: "h"; tick: number; h: number };
 
-export interface Transport {
+export interface Transport<M = Msg> {
   readonly id: string;
   /** To one peer, or to every other peer when `to` is omitted. */
-  send(msg: Msg, to?: string): void;
-  onMessage(fn: (msg: Msg, from: string) => void): void;
+  send(msg: M, to?: string): void;
+  /** Adds a listener. Messages come from other peers and must be checked before use. */
+  onMessage(fn: (msg: M, from: string) => void): void;
+}
+
+const isTick = (t: unknown): t is number => Number.isInteger(t) && (t as number) >= 0 && (t as number) <= SPEC.ticks_per_night;
+const isAction = (a: unknown): a is number => Number.isInteger(a) && (a as number) >= 0 && (a as number) < 16;
+const isActions = (a: unknown, max: number): a is number[] => Array.isArray(a) && a.length <= max && a.every(isAction);
+
+/** True for a well-formed lockstep message. Anything from the network goes through this first. */
+export function isMsg(m: unknown): m is Msg {
+  if (typeof m !== "object" || m === null) return false;
+  const x = m as Record<string, unknown>;
+  switch (x.k) {
+    case "in":
+      return Number.isInteger(x.slot) && isTick(x.tick) && isAction(x.a);
+    case "fr": {
+      const f = x.f as Record<string, unknown> | null;
+      return (
+        typeof f === "object" && f !== null && isTick(f.tick) && isActions(f.lighters, 8) && isActions(f.shades, 64) && isAction(f.thief) && isAction(f.merchant)
+      );
+    }
+    case "h":
+      return isTick(x.tick) && Number.isInteger(x.h) && (x.h as number) >= 0 && (x.h as number) <= 0xffffffff;
+    default:
+      return false;
+  }
 }
 
 /** Who sits in which lighter. Every peer must be built with the same room. */
@@ -90,7 +115,7 @@ export interface LockstepStats {
   checksOk: number;
   /** The last check tick compared with another peer, or -1. */
   lastCheck: number;
-  /** Inputs the host dropped: for a tick it had already run, a duplicate, or from a peer not in that seat. */
+  /** Messages the host dropped: malformed, or an input for a tick already run, a duplicate, or from a peer not in that seat. */
   rejected: number;
 }
 
@@ -160,7 +185,10 @@ export class LockstepPeer {
     this.brain = opts.brain ?? SCRIPTED_BRAIN;
     this.shadeBrain = opts.shadeBrain ?? SCRIPTED_SHADES;
     if (this.isHost) this.cast = new Cast(this.sim, room.seed);
-    transport.onMessage((msg, from) => this.receive(msg, from));
+    transport.onMessage((msg, from) => {
+      if (isMsg(msg)) this.receive(msg, from);
+      else if (this.isHost) this.stats.rejected++;
+    });
   }
 
   get tick(): number {
@@ -223,7 +251,7 @@ export class LockstepPeer {
 
   private advance(): void {
     const t = this.sim.tick;
-    if (this.slot >= 0) this.submit(t + this.room.delay, this.sample(this.sim));
+    if (this.slot >= 0 && t + this.room.delay < SPEC.ticks_per_night) this.submit(t + this.room.delay, this.sample(this.sim));
     let frame: Frame;
     if (this.isHost) {
       const a = decideTick(this.sim, this.cast!, this.inputs.get(t)!, this.brain, this.shadeBrain);
