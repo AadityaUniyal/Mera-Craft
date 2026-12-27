@@ -159,7 +159,8 @@ export function KeeperModel({
     const lt = bits.sync();
     if (!root.current || !body.current) return;
     const t = clock.getElapsedTime();
-    const moving = move(root.current, board, session.prev.lighters[index], lt, session.alpha, dt);
+    const v = session.lighterView(index);
+    const moving = move(root.current, board, v.prev, v.cur, v.alpha, dt);
     const [w, h] = squash(walkerStretch(t, moving, lt.stun > 0));
     body.current.scale.set(w, h, w);
     body.current.position.y = stepHop(t, moving);
@@ -189,7 +190,8 @@ export function WickModel({ session, chars, lights = true }: { session: ViewSess
     const lt = bits.sync();
     if (!root.current || !body.current || !flame.current) return;
     const t = clock.getElapsedTime();
-    const moving = move(root.current, board, session.prev.lighters[1], lt, session.alpha, dt);
+    const v = session.lighterView(1);
+    const moving = move(root.current, board, v.prev, v.cur, v.alpha, dt);
     const [w, h] = squash(walkerStretch(t, moving, lt.stun > 0, 1.3));
     body.current.scale.set(w, h, w);
     body.current.rotation.z = moving ? 0.14 * Math.sin(t * 10) : 0; // waddle
@@ -247,7 +249,8 @@ export function TallowModel({ session, chars, lights = true }: { session: ViewSe
     const lt = bits.sync();
     if (!root.current || !body.current) return;
     const t = clock.getElapsedTime();
-    move(root.current, board, session.prev.lighters[1], lt, session.alpha, dt);
+    const v = session.lighterView(1);
+    move(root.current, board, v.prev, v.cur, v.alpha, dt);
     const stunned = lt.stun > 0;
     // Stunned, the moth sinks and its wings slow; otherwise it hovers at about 0.55 cells.
     body.current.position.y = stunned ? 0.25 : hoverY(t);

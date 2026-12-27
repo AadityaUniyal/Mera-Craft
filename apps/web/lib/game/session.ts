@@ -59,6 +59,11 @@ export interface ViewSession {
   readonly lighter1Person: boolean;
   paused: boolean;
   update(dtMs: number): void;
+  /**
+   * Where to draw lighter i this frame: between `prev` and `cur` at `alpha`. Usually the last two
+   * ticks; for a room's own Keeper with prediction on, its predicted position (lib/net/predict.ts).
+   */
+  lighterView(i: number): { prev: Pos; cur: Pos; alpha: number };
 }
 
 /** The keys a person can press, for lib/game/input.ts. */
@@ -122,6 +127,10 @@ export class GameSession implements ViewSession, Controls {
 
   get done(): boolean {
     return this.sim.done;
+  }
+
+  lighterView(i: number): { prev: Pos; cur: Pos; alpha: number } {
+    return { prev: this.prev.lighters[i], cur: this.sim.lighters[i], alpha: this.alpha };
   }
 
   pressDir(dir: number): void {

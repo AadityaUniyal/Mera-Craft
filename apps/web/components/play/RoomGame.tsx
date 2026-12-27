@@ -65,11 +65,15 @@ export default function RoomGame() {
   const hostRef = useRef<HostLobby | null>(null);
   const guestRef = useRef<GuestLobby | null>(null);
   const lsRef = useRef<Transport | null>(null);
+  // ?predict=0 turns off drawing your own Keeper ahead of the network (for comparison).
+  const predictRef = useRef(true);
 
   // A join link (/room/?code=K7XQM) fills the code in.
   useEffect(() => {
-    const c = normalizeCode(new URLSearchParams(window.location.search).get("code") ?? "");
+    const q = new URLSearchParams(window.location.search);
+    const c = normalizeCode(q.get("code") ?? "");
     if (c) setTyped(c);
+    predictRef.current = q.get("predict") !== "0";
   }, []);
 
   useEffect(
@@ -126,7 +130,7 @@ export default function RoomGame() {
             if (lobby.host) setStage((s) => (s === "connecting" ? "lobby" : s));
             if (lobby.started && lsRef.current) {
               lobby.onChange = null;
-              begin(new NetSession(lobby.started.room, lsRef.current));
+              begin(new NetSession(lobby.started.room, lsRef.current, { predict: predictRef.current }));
             }
           };
           room.onPeerJoin(() => lobby.hello());
@@ -146,7 +150,7 @@ export default function RoomGame() {
     const seed = randomTrainSeed();
     const shadeBrain = shades ? netShadeBrain(shades.entry, shades.net, seed, "Shades") : SCRIPTED_SHADES;
     const room = lobby.start(seed, { lighter1: "person", shades: shadeBrain.id });
-    begin(new NetSession(room, lsRef.current, { shadeBrain }));
+    begin(new NetSession(room, lsRef.current, { shadeBrain, predict: predictRef.current }));
   };
 
   // During the night: keys, a timer that keeps a hidden tab in step, the HUD refresh and pings.
@@ -226,7 +230,11 @@ export default function RoomGame() {
         </div>
         {overlay && (
           <div className="absolute bottom-20 left-4 w-80">
-            <LockstepOverlay name="This browser" peer={session.peer} />
+            <LockstepOverlay
+              name="This browser"
+              peer={session.peer}
+              prediction={{ on: session.predict, checked: session.prediction.checked, wrong: session.prediction.wrong }}
+            />
           </div>
         )}
         {(session.done || session.peer.desync || (otherLeft && !session.done)) && (

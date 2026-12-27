@@ -285,11 +285,11 @@ function Lighter({ session, index, color, height }: { session: ViewSession; inde
   const tool = useRef<THREE.Mesh>(null);
   useFrame(({ clock }) => {
     const lt = session.sim.lighters[index];
-    const prev = session.prev.lighters[index];
-    const [x, y] = interp(prev, lt, session.alpha);
+    const v = session.lighterView(index);
+    const [x, y] = interp(v.prev, v.cur, v.alpha);
     if (ref.current) {
       const bob = Math.sin(clock.getElapsedTime() * 6 + index) * 0.04;
-      ref.current.position.set(board.wx(x), unitY(board, prev, lt, session.alpha) + bob, board.wz(y));
+      ref.current.position.set(board.wx(x), unitY(board, v.prev, v.cur, v.alpha) + bob, board.wz(y));
       ref.current.scale.setScalar(lt.stun > 0 ? 0.8 : 1);
     }
     carry.current.forEach((m, k) => {

@@ -7,7 +7,16 @@ import { HASH_EVERY, TICK_MS, type LockstepPeer } from "@/lib/net/lockstep";
 
 const hex = (h: number) => "0x" + (h >>> 0).toString(16).padStart(8, "0");
 
-export default function LockstepOverlay({ name, peer }: { name: string; peer: LockstepPeer }) {
+export default function LockstepOverlay({
+  name,
+  peer,
+  prediction,
+}: {
+  name: string;
+  peer: LockstepPeer;
+  /** Own-Keeper prediction, when this screen draws one (rooms, Phase 7.3). */
+  prediction?: { on: boolean; checked: number; wrong: number };
+}) {
   const s = peer.stats;
   const d = peer.desync;
   const seat = peer.slot < 0 ? "watching" : `lighter ${peer.slot}`;
@@ -21,6 +30,11 @@ export default function LockstepOverlay({ name, peer }: { name: string; peer: Lo
     ["last check", s.lastCheck < 0 ? "none yet" : `tick ${s.lastCheck}`],
   ];
   if (peer.isHost) rows.push(["messages refused", String(s.rejected)]);
+  if (prediction)
+    rows.push([
+      "own prediction",
+      prediction.on ? `on · ${prediction.wrong} of ${prediction.checked} ticks corrected` : "off",
+    ]);
   return (
     <div className="rounded-md border border-paleeye/15 bg-ink/80 p-3 font-mono text-xs text-paleeye/80" aria-live="polite">
       <div className="mb-2 flex items-center justify-between">

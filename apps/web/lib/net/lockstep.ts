@@ -128,6 +128,11 @@ export interface PeerOptions {
   shadeBrain?: ShadeBrain;
   /** This peer's player's actions for ticks 0 .. delay-1. Default: stay. */
   opening?: readonly number[];
+  /**
+   * Milliseconds per tick. Default TICK_MS (5 Hz, the rate the sim was designed and the brains
+   * trained at). Only the latency measurement (lib/net/latency.test.ts) changes it.
+   */
+  tickMs?: number;
 }
 
 export class LockstepPeer {
@@ -147,6 +152,9 @@ export class LockstepPeer {
   readonly stats: LockstepStats = { stallMs: 0, stalls: 0, checksOk: 0, lastCheck: -1, rejected: 0 };
   desync: Desync | null = null;
   paused = false;
+  readonly tickMs: number;
+  /** This peer's own player's actions it has scheduled and not yet run: tick -> action. */
+  readonly ownInputs = new Map<number, number>();
 
   private readonly transport: Transport;
   private readonly opening: readonly number[];
@@ -182,6 +190,7 @@ export class LockstepPeer {
       if (this.owners.has(slot)) throw new Error(`lockstep: two players in seat ${slot}`);
       this.owners.set(slot, peer);
     }
+    this.tickMs = opts.tickMs ?? TICK_MS;
     this.opening = opts.opening ?? [];
     if (this.opening.length > room.delay) throw new Error("lockstep: opening longer than the delay");
     this.brain = opts.brain ?? SCRIPTED_BRAIN;
@@ -199,12 +208,12 @@ export class LockstepPeer {
 
   /** Milliseconds the next tick has been overdue while its inputs or frame are missing; 0 when not waiting. */
   get overdueMs(): number {
-    return this.waiting ? Math.max(0, this.acc - TICK_MS) : 0;
+    return this.waiting ? Math.max(0, this.acc - this.tickMs) : 0;
   }
 
   /** How far (0..1) this peer is towards its next tick; 1 while it waits, so the picture holds. */
   get alpha(): number {
-    return this.sim.done ? 1 : Math.min(1, this.acc / TICK_MS);
+    return this.sim.done ? 1 : Math.min(1, this.acc / this.tickMs);
   }
 
   get done(): boolean {
@@ -234,21 +243,21 @@ export class LockstepPeer {
     if (!this.isHost && !this.clockStarted) {
       if (!this.frames.has(this.sim.tick)) return;
       this.clockStarted = true;
-      this.acc = TICK_MS;
+      this.acc = this.tickMs;
       dtMs = 0;
     }
-    this.acc = Math.min(this.acc + dtMs, TICK_MS * MAX_CATCHUP_TICKS);
+    this.acc = Math.min(this.acc + dtMs, this.tickMs * MAX_CATCHUP_TICKS);
     let ran = 0;
-    while (this.acc >= TICK_MS && ran < MAX_CATCHUP_TICKS && !this.desync && !this.sim.done) {
+    while (this.acc >= this.tickMs && ran < MAX_CATCHUP_TICKS && !this.desync && !this.sim.done) {
       if (!this.readyAt(this.sim.tick)) {
         if (!this.waiting) this.stats.stalls++;
         this.waiting = true;
         // Only the part of this frame after the tick fell due.
-        this.stats.stallMs += Math.min(dtMs, this.acc - TICK_MS);
+        this.stats.stallMs += Math.min(dtMs, this.acc - this.tickMs);
         return;
       }
       this.waiting = false;
-      this.acc -= TICK_MS;
+      this.acc -= this.tickMs;
       this.advance();
       ran++;
     }
@@ -263,6 +272,7 @@ export class LockstepPeer {
 
   private advance(): void {
     const t = this.sim.tick;
+    this.ownInputs.delete(t);
     if (this.slot >= 0 && t + this.room.delay < SPEC.ticks_per_night) this.submit(t + this.room.delay, this.sample(this.sim));
     let frame: Frame;
     if (this.isHost) {
@@ -282,6 +292,7 @@ export class LockstepPeer {
 
   /** Schedule this peer's player's action for tick t. */
   private submit(t: number, a: number): void {
+    this.ownInputs.set(t, a);
     if (this.isHost) this.acceptInput(this.slot, t, a, this.id);
     else this.transport.send({ k: "in", slot: this.slot, tick: t, a }, this.room.host);
   }

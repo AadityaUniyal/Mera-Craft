@@ -39,6 +39,13 @@ export class HumanInput {
     this.queued = ACT_PING;
   }
 
+  /** What next() would return now, without using it up (for drawing a prediction). */
+  peek(): number {
+    if (this.queued) return this.queued;
+    if (this.held.length) return this.held[this.held.length - 1];
+    return this.tapped || ACT_STAY;
+  }
+
   /**
    * The action for the next tick: a queued one-shot action wins, then the most recent held
    * direction, then a direction tapped and released since the last tick.
