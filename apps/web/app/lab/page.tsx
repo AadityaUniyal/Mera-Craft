@@ -212,6 +212,18 @@ export default function LabPage() {
           . The median run of the better method (local_seed1) hunts in /play since Phase 6.2b.
         </p>
       </section>
+
+      <section id="lockstep" className="mt-10 rounded-2xl border border-paleeye/10 bg-night/60 p-6">
+        <h2 className="font-display text-3xl text-paleeye">Multiplayer groundwork: lockstep</h2>
+        <p className="mt-3 max-w-2xl text-paleeye/80">
+          Not a model: the netcode the multiplayer rooms will use. Each browser runs its own copy of the night and only
+          actions travel, so the trained brains run on the host alone.{" "}
+          <Link href="/lab/lockstep/" className="text-ember underline underline-offset-4">
+            Watch two copies stay in step, then break one
+          </Link>
+          .
+        </p>
+      </section>
     </main>
   );
 }

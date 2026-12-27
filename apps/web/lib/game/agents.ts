@@ -21,7 +21,7 @@
 import manifest from "../../public/models/manifest.json";
 import { forward, greedyAction, sampleAction, type PolicyNet } from "../policy/net";
 import { Rng } from "../sim/sim";
-import { SLOT_SHADES, brainSeed } from "../sim2/brains";
+import { Cast, SLOT_SHADES, brainSeed, type CastActions } from "../sim2/brains";
 import { observe } from "../sim2/obs";
 import { ACT_STAY, SPEC, type Sim } from "../sim2/sim";
 
@@ -120,3 +120,30 @@ export function netShadeBrain(entry: ManifestBrain, net: PolicyNet, seed: number
     },
   };
 }
+
+/**
+ * Every unit's action for the next tick, from the state before it. `humans` maps lighter index to
+ * the action a person chose; lighter 1, when no person controls it, is `brain` (or the scripted
+ * cast if the brain returns null); the Shades are `shadeBrain` (or the scripted team).
+ *
+ * The call order is part of the contract: the scripted Shade team draws from its random stream on
+ * every tick even when the trained Shades act, as in training, so the night's streams stay aligned.
+ * GameSession (one player) and the lockstep host (lib/net/lockstep.ts) both decide ticks here.
+ */
+export function decideTick(
+  sim: Sim,
+  cast: Cast,
+  humans: ReadonlyMap<number, number>,
+  brain: AgentBrain,
+  shadeBrain: ShadeBrain,
+): CastActions {
+  const over = new Map(humans);
+  if (!over.has(1) && sim.lighters.length > 1) {
+    const agent = brain.act(sim);
+    if (agent !== null) over.set(1, agent);
+  }
+  const a = cast.actions(sim, over);
+  const shades = shadeBrain.act(sim) ?? a.shades;
+  return { ...a, shades };
+}
+

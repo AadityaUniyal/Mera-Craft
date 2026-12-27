@@ -13,7 +13,7 @@
 import { Cast } from "../sim2/brains";
 import { ACT_INTERACT, ACT_PING, ACT_STAY, ACT_TOOL, SPEC, type Sim } from "../sim2/sim";
 import { buildRunRecord, type RunRecord } from "../runs/record";
-import { SCRIPTED_BRAIN, SCRIPTED_SHADES, type AgentBrain, type ShadeBrain } from "./agents";
+import { SCRIPTED_BRAIN, SCRIPTED_SHADES, decideTick, type AgentBrain, type ShadeBrain } from "./agents";
 import { HITSTOP_MS } from "./feel";
 import { newPlaySim, type Mode } from "./play";
 
@@ -134,12 +134,8 @@ export class GameSession {
   tick(humanAction: number): void {
     if (this.sim.done) return;
     this.prev = snapshot(this.sim);
-    const over = new Map([[0, humanAction]]);
-    const agent = this.brain.act(this.sim);
-    if (agent !== null) over.set(1, agent);
-    const a = this.cast.actions(this.sim, over);
-    const shades = this.shadeBrain.act(this.sim) ?? a.shades;
-    const res = this.sim.step(a.lighters, shades, a.thief, a.merchant);
+    const a = decideTick(this.sim, this.cast, new Map([[0, humanAction]]), this.brain, this.shadeBrain);
+    const res = this.sim.step(a.lighters, a.shades, a.thief, a.merchant);
     this.humanActions.push(humanAction);
     this.agentActions.push(a.lighters[1]);
     const t = this.sim.tick;

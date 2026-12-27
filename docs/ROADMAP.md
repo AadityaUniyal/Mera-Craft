@@ -65,7 +65,7 @@ changes in **how it looks**, and what **done** means. Weeks are estimates for pa
 
 | Phase | Works | Looks | Done when |
 |---|---|---|---|
-| 7.1 | **Lockstep core, offline**: two sims in one tab, an input-delay queue, hash comparison every 25 ticks | Debug overlay | A test that injects a fault catches the desync |
+| 7.1 ✅ | **Lockstep core, offline**: two sims in one tab, an input-delay queue, hash comparison every 25 ticks | Debug overlay | Done: the host decides every AI action and clients only replay frames. Over a simulated network with jitter, two players' inputs reproduce Python's state hash on every tick (seeds 21 and 4711). A changed number or a tampered frame is caught at the next check by both peers; with the check disabled, all five fault tests fail. Demo at `/lab/lockstep/`, design in [`NETCODE.md`](NETCODE.md) |
 | 7.2 | Trystero WebRTC rooms with codes; the host computes AI actions and broadcasts them as inputs | Lobby screen (create or join a room) | Two browser tabs finish a night with no desync |
 | 7.3 | Local prediction for your own Keeper, then reconciliation | — | Felt latency measured at 5 Hz vs 10 Hz; one chosen, with numbers |
 | 7.4 | A bot takes over when a player joins mid-night or leaves | Join and leave toasts | A playtest with 2–4 friends under `PLAYTEST.md` consent; notes in `docs/PLAYTEST.md` |
