@@ -26,7 +26,7 @@
  */
 
 import { Cast } from "../sim2/brains";
-import { ACT_STAY, SPEC, type Sim } from "../sim2/sim";
+import { ACT_STAY, SPEC, type Sim, type SimEvent } from "../sim2/sim";
 import { SCRIPTED_BRAIN, SCRIPTED_SHADES, decideTick, type AgentBrain, type ShadeBrain } from "../game/agents";
 import { newPlaySim, type Mode } from "../game/play";
 
@@ -139,8 +139,10 @@ export class LockstepPeer {
   readonly slot: number;
   /** Called while running tick `sim.tick` to pick this peer's player's action for tick sim.tick + delay. */
   sample: (sim: Sim) => number = () => ACT_STAY;
-  /** Called after every tick with the frame that ran. */
-  onTick: ((frame: Frame) => void) | null = null;
+  /** Called just before every tick, while the sim still holds the previous state. */
+  onBeforeTick: (() => void) | null = null;
+  /** Called after every tick with the frame that ran and the sim's events. */
+  onTick: ((frame: Frame, events: readonly SimEvent[]) => void) | null = null;
   onDesync: ((d: Desync) => void) | null = null;
   readonly stats: LockstepStats = { stallMs: 0, stalls: 0, checksOk: 0, lastCheck: -1, rejected: 0 };
   desync: Desync | null = null;
@@ -193,6 +195,16 @@ export class LockstepPeer {
 
   get tick(): number {
     return this.sim.tick;
+  }
+
+  /** Milliseconds the next tick has been overdue while its inputs or frame are missing; 0 when not waiting. */
+  get overdueMs(): number {
+    return this.waiting ? Math.max(0, this.acc - TICK_MS) : 0;
+  }
+
+  /** How far (0..1) this peer is towards its next tick; 1 while it waits, so the picture holds. */
+  get alpha(): number {
+    return this.sim.done ? 1 : Math.min(1, this.acc / TICK_MS);
   }
 
   get done(): boolean {
@@ -262,8 +274,9 @@ export class LockstepPeer {
       frame = this.frames.get(t)!;
       this.frames.delete(t);
     }
-    this.sim.step(frame.lighters, frame.shades, frame.thief, frame.merchant);
-    this.onTick?.(frame);
+    this.onBeforeTick?.();
+    const res = this.sim.step(frame.lighters, frame.shades, frame.thief, frame.merchant);
+    this.onTick?.(frame, res.events);
     if (this.sim.tick % HASH_EVERY === 0 || this.sim.done) this.check();
   }
 

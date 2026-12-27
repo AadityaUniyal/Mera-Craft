@@ -11,10 +11,11 @@
  */
 
 import { Cast } from "../sim2/brains";
-import { ACT_INTERACT, ACT_PING, ACT_STAY, ACT_TOOL, SPEC, type Sim } from "../sim2/sim";
+import { SPEC, type Sim } from "../sim2/sim";
 import { buildRunRecord, type RunRecord } from "../runs/record";
 import { SCRIPTED_BRAIN, SCRIPTED_SHADES, decideTick, type AgentBrain, type ShadeBrain } from "./agents";
 import { HITSTOP_MS } from "./feel";
+import { HumanInput } from "./humanInput";
 import { newPlaySim, type Mode } from "./play";
 
 export { PLAY_LAYOUT, newPlaySim, type Mode } from "./play";
@@ -33,15 +34,55 @@ export interface Snapshot {
   merchant: Pos | null;
 }
 
+export interface TickEvent {
+  type: string;
+  tick: number;
+  lighter?: number;
+}
+
+/**
+ * What the 3D scene reads from a night, one player's or a room's (lib/net/netSession.ts).
+ * The scene never changes the simulation; it calls update() once per frame.
+ */
+export interface ViewSession {
+  readonly sim: Sim;
+  readonly mode: Mode;
+  readonly seed: number;
+  readonly done: boolean;
+  /** Positions before the latest tick, and how far (0..1) the renderer is towards the next one. */
+  readonly prev: Snapshot;
+  readonly alpha: number;
+  readonly lastEvents: readonly TickEvent[];
+  /** Sim tick of this screen's player's latest catch, or -1 (the camera shakes on it). */
+  readonly lastCatchTick: number;
+  /** True when a person, not Tallow or Wick, controls lighter 1. */
+  readonly lighter1Person: boolean;
+  paused: boolean;
+  update(dtMs: number): void;
+}
+
+/** The keys a person can press, for lib/game/input.ts. */
+export interface Controls {
+  readonly paused: boolean;
+  readonly done: boolean;
+  pressDir(dir: number): void;
+  releaseDir(dir: number): void;
+  releaseAll(): void;
+  queueInteract(): void;
+  queueTool(): void;
+  queuePing(): void;
+}
+
 const pos = (u: { x: number; y: number } | null): Pos | null => (u ? { x: u.x, y: u.y } : null);
-const snapshot = (sim: Sim): Snapshot => ({
+export const snapshot = (sim: Sim): Snapshot => ({
   lighters: sim.lighters.map((l) => ({ x: l.x, y: l.y })),
   shades: sim.shades.map((s) => ({ x: s.x, y: s.y })),
   thief: pos(sim.thief),
   merchant: pos(sim.merchant),
 });
 
-export class GameSession {
+export class GameSession implements ViewSession, Controls {
+  readonly lighter1Person = false;
   readonly sim: Sim;
   readonly mode: Mode;
   readonly seed: number;
@@ -49,11 +90,7 @@ export class GameSession {
   readonly shadeBrain: ShadeBrain;
   private readonly cast: Cast;
   private acc = 0;
-  private heldDirs: number[] = []; // most recent last; values 1..4
-  /** One-shot action (interact, tool or ping) for the next tick. */
-  private queued = 0;
-  /** Last direction pressed since the previous tick, so a tap shorter than a tick still moves. */
-  private tapped = 0;
+  private readonly input = new HumanInput();
   readonly humanActions: number[] = [];
   readonly agentActions: number[] = [];
   prev: Snapshot;
@@ -61,7 +98,7 @@ export class GameSession {
   paused = false;
   /** Increases every tick; lets UI subscribers know something changed. */
   version = 0;
-  lastEvents: { type: string; tick: number; lighter?: number }[] = [];
+  lastEvents: TickEvent[] = [];
   /** Wall-clock milliseconds still to wait before the next tick (hitstop after the human is caught). */
   hitstopMs = 0;
   /** Sim tick of the human's most recent catch, or -1; the renderer keys its shake on it. */
@@ -88,46 +125,27 @@ export class GameSession {
   }
 
   pressDir(dir: number): void {
-    this.heldDirs = this.heldDirs.filter((d) => d !== dir);
-    this.heldDirs.push(dir);
-    this.tapped = dir;
+    this.input.pressDir(dir);
   }
 
   releaseDir(dir: number): void {
-    this.heldDirs = this.heldDirs.filter((d) => d !== dir);
+    this.input.releaseDir(dir);
   }
 
   releaseAll(): void {
-    this.heldDirs = [];
-    this.tapped = 0;
+    this.input.releaseAll();
   }
 
   queueInteract(): void {
-    this.queued = ACT_INTERACT;
+    this.input.queueInteract();
   }
 
   queueTool(): void {
-    this.queued = ACT_TOOL;
+    this.input.queueTool();
   }
 
   queuePing(): void {
-    this.queued = ACT_PING;
-  }
-
-  /**
-   * The human's action for the next tick: a queued one-shot action wins, then the most
-   * recent held direction, then a direction tapped and released since the last tick.
-   */
-  private nextHumanAction(): number {
-    const tapped = this.tapped;
-    this.tapped = 0;
-    if (this.queued) {
-      const a = this.queued;
-      this.queued = 0;
-      return a;
-    }
-    if (this.heldDirs.length) return this.heldDirs[this.heldDirs.length - 1];
-    return tapped || ACT_STAY;
+    this.input.queuePing();
   }
 
   /** Advance one tick with an explicit human action (also used by tests and replays). */
@@ -159,7 +177,7 @@ export class GameSession {
     this.acc += dt;
     while (this.acc >= TICK_MS && !this.sim.done && this.hitstopMs <= 0) {
       this.acc -= TICK_MS;
-      this.tick(this.autopilot ? this.autopilot(this.sim) : this.nextHumanAction());
+      this.tick(this.autopilot ? this.autopilot(this.sim) : this.input.next());
     }
     this.alpha = this.sim.done ? 1 : Math.min(1, this.acc / TICK_MS);
   }

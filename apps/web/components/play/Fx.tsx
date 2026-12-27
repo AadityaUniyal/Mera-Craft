@@ -2,7 +2,7 @@
 
 /**
  * Game-feel layer for /play (Phase 6.6): ember particles, lantern flares, catch shake, the dawn
- * camera move and the dawn light grade. It only reads the GameSession; the sim never sees it.
+ * camera move and the dawn light grade. It only reads the session; the sim never sees it.
  * One InstancedMesh draws every ember and the flare rings are a fixed pool, so the layer adds a
  * handful of draw calls. Nothing is allocated per frame; one small array per sim tick (5 Hz).
  */
@@ -22,14 +22,14 @@ import {
   type CameraPose,
   type Quality,
 } from "@/lib/game/feel";
-import type { GameSession } from "@/lib/game/session";
+import type { ViewSession } from "@/lib/game/session";
 import { SPEC } from "@/lib/sim2/sim";
 import { C, useBoard } from "./board";
 
 const BULB_Y = 0.8;
 
 /** Embers drifting off lit lanterns, bursts when a lantern is fed, scatter when a Keeper is caught. */
-export function Embers({ session, quality }: { session: GameSession; quality: Quality }) {
+export function Embers({ session, quality }: { session: ViewSession; quality: Quality }) {
   const q = QUALITY[quality];
   const board = useBoard(session);
   const pool = useMemo(() => new EmberPool(q.particles), [q.particles]);
@@ -155,7 +155,7 @@ const DAWN = { hemiSky: new THREE.Color("#ffd6a8"), hemiGround: new THREE.Color(
  * Camera and lights: fits the board, shakes on the human's catch, and at dawn moves down across
  * the market while the lights warm.
  */
-export function CameraAndLights({ session }: { session: GameSession }) {
+export function CameraAndLights({ session }: { session: ViewSession }) {
   const { camera, size, scene } = useThree();
   const base = useRef<CameraPose>({ pos: { x: 0, y: 30, z: 18 }, target: { x: 0, y: 0, z: 0.6 } });
   const catchAt = useRef({ tick: -1, time: -99 });

@@ -3,7 +3,7 @@
 /**
  * Character models in /play (Phase 6.5): the Keeper, Wick or Tallow, the Shades, Snuff and the
  * Fence, from characters.glb (art/blender/build_characters.py). Motion comes from lib/game/motion.ts
- * and reads the GameSession each frame; nothing here changes the simulation.
+ * and reads the session (one player or a room) each frame; nothing here changes the simulation.
  *
  * Role markers use shape plus colour: every character has its own silhouette, and the two lighters
  * also stand on a ground ring in their team colour, the same colour as the lanterns they light.
@@ -27,7 +27,7 @@ import {
   wingAngle,
 } from "@/lib/game/motion";
 import { TOOL_COLOR } from "@/lib/game/palette";
-import type { GameSession, Pos } from "@/lib/game/session";
+import type { Pos, ViewSession } from "@/lib/game/session";
 import { SPEC } from "@/lib/sim2/sim";
 import { C, interp, unitY, useBoard, type Board } from "./board";
 import type { Characters } from "./Kit";
@@ -117,7 +117,7 @@ function Carried({ carry, tool, top }: { carry: MutableRefObject<(THREE.Mesh | n
 }
 
 /** Lighter state shared by the Keeper, Wick and Tallow: embers, tool, stun. */
-function useLighterBits(session: GameSession, index: number) {
+function useLighterBits(session: ViewSession, index: number) {
   const carry = useRef<(THREE.Mesh | null)[]>([]);
   const tool = useRef<THREE.Mesh>(null);
   const sync = () => {
@@ -134,37 +134,50 @@ function useLighterBits(session: GameSession, index: number) {
   return { carry, tool, sync };
 }
 
-export function KeeperModel({ session, chars, lights = true }: { session: GameSession; chars: Characters; lights?: boolean }) {
+/** A Keeper: the player in lighter 0, or (in a room) the second person in lighter 1, in `color`. */
+export function KeeperModel({
+  session,
+  chars,
+  lights = true,
+  index = 0,
+  color = C.keeper,
+}: {
+  session: ViewSession;
+  chars: Characters;
+  lights?: boolean;
+  index?: number;
+  color?: string;
+}) {
   const board = useBoard(session);
   const root = useRef<THREE.Group>(null);
   const body = useRef<THREE.Group>(null);
   const move = useMover();
-  const bits = useLighterBits(session, 0);
-  const bulb = useMemo(() => glowMaterial(chars.keeper_bulb.material, C.keeper, 2.5), [chars]);
+  const bits = useLighterBits(session, index);
+  const bulb = useMemo(() => glowMaterial(chars.keeper_bulb.material, color, 2.5), [chars, color]);
   const coat = useMemo(() => nightLift(chars.keeper.material, 0.35), [chars]);
   useFrame(({ clock }, dt) => {
     const lt = bits.sync();
     if (!root.current || !body.current) return;
     const t = clock.getElapsedTime();
-    const moving = move(root.current, board, session.prev.lighters[0], lt, session.alpha, dt);
+    const moving = move(root.current, board, session.prev.lighters[index], lt, session.alpha, dt);
     const [w, h] = squash(walkerStretch(t, moving, lt.stun > 0));
     body.current.scale.set(w, h, w);
     body.current.position.y = stepHop(t, moving);
   });
   return (
     <group ref={root}>
-      <RoleRing color={C.keeper} />
+      <RoleRing color={color} />
       <group ref={body}>
         <mesh geometry={chars.keeper.geometry} material={coat} />
         <mesh geometry={chars.keeper_bulb.geometry} material={bulb} />
-        {lights && <pointLight position={[0.38, 0.95, 0]} color={C.keeper} intensity={1.2} distance={2.5} />}
+        {lights && <pointLight position={[0.38, 0.95, 0]} color={color} intensity={1.2} distance={2.5} />}
       </group>
       <Carried carry={bits.carry} tool={bits.tool} top={1.1} />
     </group>
   );
 }
 
-export function WickModel({ session, chars, lights = true }: { session: GameSession; chars: Characters; lights?: boolean }) {
+export function WickModel({ session, chars, lights = true }: { session: ViewSession; chars: Characters; lights?: boolean }) {
   const board = useBoard(session);
   const root = useRef<THREE.Group>(null);
   const body = useRef<THREE.Group>(null);
@@ -209,7 +222,7 @@ const WINGS: { side: 1 | -1; pos: [number, number, number]; size: number; phase:
   { side: -1, pos: [-0.07, 0.0, -0.1], size: 0.75, phase: 0.5 },
 ];
 
-export function TallowModel({ session, chars, lights = true }: { session: GameSession; chars: Characters; lights?: boolean }) {
+export function TallowModel({ session, chars, lights = true }: { session: ViewSession; chars: Characters; lights?: boolean }) {
   const board = useBoard(session);
   const root = useRef<THREE.Group>(null);
   const body = useRef<THREE.Group>(null);
@@ -270,7 +283,7 @@ export function TallowModel({ session, chars, lights = true }: { session: GameSe
  * out of its puddle when it appears, breathes, shrinks while sated, and a pale ring ripples outward
  * so it reads against the dark floor.
  */
-export function ShadesModel({ session, chars }: { session: GameSession; chars: Characters }) {
+export function ShadesModel({ session, chars }: { session: ViewSession; chars: Characters }) {
   const board = useBoard(session);
   const MAX = Math.max(...SPEC.shade.schedule.map(([, n]) => n));
   const bodyRef = useRef<THREE.InstancedMesh>(null);
@@ -338,7 +351,7 @@ export function ShadesModel({ session, chars }: { session: GameSession; chars: C
   );
 }
 
-export function SnuffModel({ session, chars }: { session: GameSession; chars: Characters }) {
+export function SnuffModel({ session, chars }: { session: ViewSession; chars: Characters }) {
   const board = useBoard(session);
   const root = useRef<THREE.Group>(null);
   const body = useRef<THREE.Group>(null);
@@ -379,7 +392,7 @@ export function SnuffModel({ session, chars }: { session: GameSession; chars: Ch
   );
 }
 
-export function FenceModel({ session, chars }: { session: GameSession; chars: Characters }) {
+export function FenceModel({ session, chars }: { session: ViewSession; chars: Characters }) {
   const board = useBoard(session);
   const root = useRef<THREE.Group>(null);
   const body = useRef<THREE.Group>(null);

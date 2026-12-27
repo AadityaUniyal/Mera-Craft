@@ -499,6 +499,9 @@ export default function PlayGame() {
             >
               Light the first lantern
             </button>
+            <Link href="/room/" className="mt-3 block text-center text-sm text-paleeye/70 underline underline-offset-4 hover:text-ember">
+              Play with a friend instead
+            </Link>
             <div className="mt-4 text-center text-xs text-paleeye/50">
               WASD / arrows to move · E or Space to interact · Q to use a tool · F to ping · Esc to pause ·{" "}
               <Link href="/" className="underline">

@@ -188,9 +188,9 @@ describe("lockstep: an injected fault is caught", () => {
         setup: (p) => {
           const guest = p.guest;
           const prev = guest.onTick;
-          guest.onTick = (f) => {
+          guest.onTick = (f, ev) => {
             if (f.tick === faultTick) guest.sim.lighters[0].score += 1;
-            prev?.(f);
+            prev?.(f, ev);
           };
         },
       });
@@ -256,11 +256,11 @@ describe("lockstep: the host enforces seats", () => {
         const prev = guest.onTick;
         // Each tick the guest also claims the host's seat, and re-sends an old tick of its own.
         const raw = (guest as unknown as { transport: { send: (m: unknown, to?: string) => void } }).transport;
-        guest.onTick = (f) => {
+        guest.onTick = (f, ev) => {
           raw.send({ k: "in", slot: 0, tick: f.tick + 3, a: 1 }, "host");
           raw.send({ k: "in", slot: 1, tick: 0, a: 2 }, "host");
           sent += 2;
-          prev?.(f);
+          prev?.(f, ev);
         };
       },
     });

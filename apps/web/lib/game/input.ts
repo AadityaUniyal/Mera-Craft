@@ -3,7 +3,7 @@
  * "lighter_actions": stay, north, south, east, west, interact, use_tool, ping). North is "up" on screen.
  */
 
-import type { GameSession } from "./session";
+import type { Controls } from "./session";
 
 export const DIR_KEYS: Record<string, number> = {
   KeyW: 1,
@@ -21,7 +21,7 @@ export const PING_KEYS = new Set(["KeyF"]);
 export const PAUSE_KEYS = new Set(["Escape", "KeyP"]);
 
 /** Attaches listeners to window; returns a cleanup function. */
-export function bindKeyboard(session: GameSession, onPauseToggle: () => void): () => void {
+export function bindKeyboard(session: Controls, onPauseToggle: () => void): () => void {
   const down = (e: KeyboardEvent) => {
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLButtonElement) {
       if (e.code === "Space" || e.code === "Enter") return; // let buttons and checkboxes work

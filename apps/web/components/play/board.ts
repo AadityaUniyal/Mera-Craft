@@ -1,7 +1,7 @@
 /** Shared scene helpers for /play: palette, board coordinates and unit interpolation. */
 
 import { useMemo } from "react";
-import type { GameSession, Pos } from "@/lib/game/session";
+import type { Pos, ViewSession } from "@/lib/game/session";
 import { ROOF } from "@/lib/sim2/sim";
 
 export const C = {
@@ -15,6 +15,8 @@ export const C = {
   void: "#0D0B14",
   ramp: "#7a6a9a",
   keeper: "#FFB347",
+  /** A second person in a room (lighter 1), instead of Tallow or Wick. */
+  keeper2: "#C58CFF",
   tallow: "#63E6D2",
   wick: "#FF7A3D",
   unowned: "#7d7896",
@@ -41,7 +43,7 @@ export function makeBoard(size: number, height: number[][]) {
 }
 export type Board = ReturnType<typeof makeBoard>;
 
-export function useBoard(session: GameSession): Board {
+export function useBoard(session: ViewSession): Board {
   const { size, height } = session.sim;
   return useMemo(() => makeBoard(size, height), [size, height]);
 }

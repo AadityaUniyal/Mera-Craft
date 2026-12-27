@@ -4,7 +4,7 @@
  * Renderer for one sim v2 night. Static streets, bridges, stalls, crates, lantern posts and
  * carts come from the Blender kit (Kit.tsx, Phase 6.4) once it loads; until then, or if it
  * fails, they are grey-box primitives. Characters come from characters.glb (Characters.tsx,
- * Phase 6.5) with the same grey-box fallback. All motion is read from the GameSession every
+ * Phase 6.5) with the same grey-box fallback. All motion is read from the session every
  * frame, so React never re-renders during play.
  *
  * Height: street cells sit at y=0 and roof cells at y=ROOF_Y. Water and the void ring
@@ -16,14 +16,14 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { QUALITY, type Quality } from "@/lib/game/feel";
 import { TOOL_COLOR } from "@/lib/game/palette";
-import type { GameSession, Pos } from "@/lib/game/session";
+import type { Pos, ViewSession } from "@/lib/game/session";
 import { BLOCK, BRIDGE, FLOOR, LADDER, RAMP, ROOF, SPEC, VOID, WATER } from "@/lib/sim2/sim";
 import { C, ROOF_Y, interp, unitY, useBoard } from "./board";
 import { FenceModel, KeeperModel, ShadesModel, SnuffModel, TallowModel, WickModel } from "./Characters";
 import { CameraAndLights, Embers } from "./Fx";
 import { KitDressing, useCharacters, useKit, type Kit } from "./Kit";
 
-function Terrain({ session, dressed }: { session: GameSession; dressed: boolean }) {
+function Terrain({ session, dressed }: { session: ViewSession; dressed: boolean }) {
   const { grid, height, size } = session.sim;
   const board = useBoard(session);
   const cells = useMemo(() => {
@@ -145,13 +145,13 @@ function Terrain({ session, dressed }: { session: GameSession; dressed: boolean 
   );
 }
 
-function ownerColor(session: GameSession, owner: number): string {
+function ownerColor(session: ViewSession, owner: number): string {
   if (owner < 0) return C.unowned;
   if (session.mode === "coop") return C.keeper;
-  return owner === session.sim.lighters[0].team ? C.keeper : C.tallow;
+  return owner === session.sim.lighters[0].team ? C.keeper : session.lighter1Person ? C.keeper2 : C.tallow;
 }
 
-function Lanterns({ session, kit }: { session: GameSession; kit: Kit | null }) {
+function Lanterns({ session, kit }: { session: ViewSession; kit: Kit | null }) {
   const board = useBoard(session);
   const bulbs = useRef<(THREE.Mesh | null)[]>([]);
   const glows = useRef<(THREE.Mesh | null)[]>([]);
@@ -227,7 +227,7 @@ function Lanterns({ session, kit }: { session: GameSession; kit: Kit | null }) {
   );
 }
 
-function Carts({ session, dressed }: { session: GameSession; dressed: boolean }) {
+function Carts({ session, dressed }: { session: ViewSession; dressed: boolean }) {
   const board = useBoard(session);
   const pips = useRef<(THREE.Mesh | null)[][]>([]);
   useFrame(() => {
@@ -278,7 +278,7 @@ function Carts({ session, dressed }: { session: GameSession; dressed: boolean })
   );
 }
 
-function Lighter({ session, index, color, height }: { session: GameSession; index: number; color: string; height: number }) {
+function Lighter({ session, index, color, height }: { session: ViewSession; index: number; color: string; height: number }) {
   const board = useBoard(session);
   const ref = useRef<THREE.Group>(null);
   const carry = useRef<(THREE.Mesh | null)[]>([]);
@@ -328,7 +328,7 @@ function Lighter({ session, index, color, height }: { session: GameSession; inde
   );
 }
 
-function Shades({ session }: { session: GameSession }) {
+function Shades({ session }: { session: ViewSession }) {
   const board = useBoard(session);
   const MAX = Math.max(...SPEC.shade.schedule.map(([, n]) => n));
   const refs = useRef<(THREE.Group | null)[]>([]);
@@ -373,7 +373,7 @@ function Shades({ session }: { session: GameSession }) {
 }
 
 /** Snuff, the ember thief: a low, hunched shape that flattens while stunned. */
-function Snuff({ session }: { session: GameSession }) {
+function Snuff({ session }: { session: ViewSession }) {
   const board = useBoard(session);
   const ref = useRef<THREE.Group>(null);
   const loot = useRef<(THREE.Mesh | null)[]>([]);
@@ -414,7 +414,7 @@ function Snuff({ session }: { session: GameSession }) {
 }
 
 /** The Fence: a trader's barrow with a sign showing today's tool offer. */
-function Fence({ session }: { session: GameSession }) {
+function Fence({ session }: { session: ViewSession }) {
   const board = useBoard(session);
   const ref = useRef<THREE.Group>(null);
   const sign = useRef<THREE.Mesh>(null);
@@ -454,7 +454,7 @@ function Fence({ session }: { session: GameSession }) {
  * Timed objects: bell lures (a ring), smoke clouds (grey puffs) and pings (a beam).
  * Pools of meshes are reused each frame; nothing is created during play.
  */
-function Timed({ session }: { session: GameSession }) {
+function Timed({ session }: { session: ViewSession }) {
   const board = useBoard(session);
   const POOL = 6;
   const lures = useRef<(THREE.Mesh | null)[]>([]);
@@ -535,7 +535,7 @@ function Timed({ session }: { session: GameSession }) {
   );
 }
 
-function Driver({ session }: { session: GameSession }) {
+function Driver({ session }: { session: ViewSession }) {
   useFrame((_, dt) => session.update(dt * 1000));
   return null;
 }
@@ -590,7 +590,7 @@ export default function MarketScene({
   active = true,
   onCompiled,
 }: {
-  session: GameSession;
+  session: ViewSession;
   quality?: Quality;
   /** When false the canvas stops drawing (the home hero, scrolled out of view). */
   active?: boolean;
@@ -601,7 +601,7 @@ export default function MarketScene({
    */
   onCompiled?: () => void;
 }) {
-  const agentColor = session.mode === "coop" ? C.wick : C.tallow;
+  const agentColor = session.lighter1Person ? C.keeper2 : session.mode === "coop" ? C.wick : C.tallow;
   const kit = useKit();
   const chars = useCharacters();
   const q = QUALITY[quality];
@@ -629,7 +629,9 @@ export default function MarketScene({
           <FenceModel session={session} chars={chars} />
           <SnuffModel session={session} chars={chars} />
           <KeeperModel session={session} chars={chars} lights={q.characterLights} />
-          {session.mode === "coop" ? (
+          {session.lighter1Person ? (
+            <KeeperModel session={session} chars={chars} lights={q.characterLights} index={1} color={C.keeper2} />
+          ) : session.mode === "coop" ? (
             <WickModel session={session} chars={chars} lights={q.characterLights} />
           ) : (
             <TallowModel session={session} chars={chars} lights={q.characterLights} />
