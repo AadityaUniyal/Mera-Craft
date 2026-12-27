@@ -1,0 +1,654 @@
+{
+  "what": "Felt latency in rooms: key press to the first frame the own Keeper is drawn 0.05 cells away (Phase 7.3).",
+  "method": "apps/web/lib/net/latency.test.ts: two NetSessions on a fake clock at 60 frames/s over LoopbackNet (one-way latency plus uniform jitter), race nights on seeds 977/21/4711 in turn, scripted Shades. 40 presses per condition at random points of a tick; presses while stunned are excluded and counted. Same 400 ms input budget at both rates. 10 Hz is the same sim stepped twice as often, i.e. a night twice as fast.",
+  "budgetMs": 400,
+  "frameMs": 16.7,
+  "felt": [
+    {
+      "hz": 5,
+      "tickMs": 200,
+      "delayTicks": 2,
+      "predict": false,
+      "role": "host",
+      "oneWayMs": 25,
+      "jitterMs": 20,
+      "trials": 40,
+      "nights": 1,
+      "excludedStunned": 0,
+      "feltMs": {
+        "min": 416.7,
+        "median": 483.3,
+        "p90": 600,
+        "max": 616.7
+      }
+    },
+    {
+      "hz": 5,
+      "tickMs": 200,
+      "delayTicks": 2,
+      "predict": false,
+      "role": "host",
+      "oneWayMs": 50,
+      "jitterMs": 20,
+      "trials": 40,
+      "nights": 1,
+      "excludedStunned": 0,
+      "feltMs": {
+        "min": 416.7,
+        "median": 500,
+        "p90": 600,
+        "max": 616.7
+      }
+    },
+    {
+      "hz": 5,
+      "tickMs": 200,
+      "delayTicks": 2,
+      "predict": false,
+      "role": "host",
+      "oneWayMs": 100,
+      "jitterMs": 20,
+      "trials": 40,
+      "nights": 1,
+      "excludedStunned": 0,
+      "feltMs": {
+        "min": 416.7,
+        "median": 500,
+        "p90": 583.3,
+        "max": 616.7
+      }
+    },
+    {
+      "hz": 5,
+      "tickMs": 200,
+      "delayTicks": 2,
+      "predict": false,
+      "role": "host",
+      "oneWayMs": 150,
+      "jitterMs": 20,
+      "trials": 40,
+      "nights": 1,
+      "excludedStunned": 0,
+      "feltMs": {
+        "min": 416.7,
+        "median": 466.7,
+        "p90": 566.7,
+        "max": 616.7
+      }
+    },
+    {
+      "hz": 5,
+      "tickMs": 200,
+      "delayTicks": 2,
+      "predict": false,
+      "role": "guest",
+      "oneWayMs": 25,
+      "jitterMs": 20,
+      "trials": 40,
+      "nights": 1,
+      "excludedStunned": 1,
+      "feltMs": {
+        "min": 416.7,
+        "median": 483.3,
+        "p90": 583.3,
+        "max": 616.7
+      }
+    },
+    {
+      "hz": 5,
+      "tickMs": 200,
+      "delayTicks": 2,
+      "predict": false,
+      "role": "guest",
+      "oneWayMs": 50,
+      "jitterMs": 20,
+      "trials": 40,
+      "nights": 1,
+      "excludedStunned": 1,
+      "feltMs": {
+        "min": 416.7,
+        "median": 500,
+        "p90": 566.7,
+        "max": 600
+      }
+    },
+    {
+      "hz": 5,
+      "tickMs": 200,
+      "delayTicks": 2,
+      "predict": false,
+      "role": "guest",
+      "oneWayMs": 100,
+      "jitterMs": 20,
+      "trials": 40,
+      "nights": 1,
+      "excludedStunned": 1,
+      "feltMs": {
+        "min": 433.3,
+        "median": 533.3,
+        "p90": 583.3,
+        "max": 583.3
+      }
+    },
+    {
+      "hz": 5,
+      "tickMs": 200,
+      "delayTicks": 2,
+      "predict": false,
+      "role": "guest",
+      "oneWayMs": 150,
+      "jitterMs": 20,
+      "trials": 40,
+      "nights": 1,
+      "excludedStunned": 0,
+      "feltMs": {
+        "min": 416.7,
+        "median": 516.7,
+        "p90": 566.7,
+        "max": 600
+      }
+    },
+    {
+      "hz": 5,
+      "tickMs": 200,
+      "delayTicks": 2,
+      "predict": true,
+      "role": "host",
+      "oneWayMs": 25,
+      "jitterMs": 20,
+      "trials": 40,
+      "nights": 1,
+      "excludedStunned": 0,
+      "feltMs": {
+        "min": 16.7,
+        "median": 16.7,
+        "p90": 16.7,
+        "max": 16.7
+      }
+    },
+    {
+      "hz": 5,
+      "tickMs": 200,
+      "delayTicks": 2,
+      "predict": true,
+      "role": "host",
+      "oneWayMs": 50,
+      "jitterMs": 20,
+      "trials": 40,
+      "nights": 1,
+      "excludedStunned": 0,
+      "feltMs": {
+        "min": 16.7,
+        "median": 16.7,
+        "p90": 16.7,
+        "max": 16.7
+      }
+    },
+    {
+      "hz": 5,
+      "tickMs": 200,
+      "delayTicks": 2,
+      "predict": true,
+      "role": "host",
+      "oneWayMs": 100,
+      "jitterMs": 20,
+      "trials": 40,
+      "nights": 1,
+      "excludedStunned": 0,
+      "feltMs": {
+        "min": 16.7,
+        "median": 16.7,
+        "p90": 16.7,
+        "max": 16.7
+      }
+    },
+    {
+      "hz": 5,
+      "tickMs": 200,
+      "delayTicks": 2,
+      "predict": true,
+      "role": "host",
+      "oneWayMs": 150,
+      "jitterMs": 20,
+      "trials": 40,
+      "nights": 1,
+      "excludedStunned": 0,
+      "feltMs": {
+        "min": 16.7,
+        "median": 16.7,
+        "p90": 16.7,
+        "max": 16.7
+      }
+    },
+    {
+      "hz": 5,
+      "tickMs": 200,
+      "delayTicks": 2,
+      "predict": true,
+      "role": "guest",
+      "oneWayMs": 25,
+      "jitterMs": 20,
+      "trials": 40,
+      "nights": 1,
+      "excludedStunned": 0,
+      "feltMs": {
+        "min": 16.7,
+        "median": 16.7,
+        "p90": 16.7,
+        "max": 16.7
+      }
+    },
+    {
+      "hz": 5,
+      "tickMs": 200,
+      "delayTicks": 2,
+      "predict": true,
+      "role": "guest",
+      "oneWayMs": 50,
+      "jitterMs": 20,
+      "trials": 40,
+      "nights": 1,
+      "excludedStunned": 0,
+      "feltMs": {
+        "min": 16.7,
+        "median": 16.7,
+        "p90": 16.7,
+        "max": 16.7
+      }
+    },
+    {
+      "hz": 5,
+      "tickMs": 200,
+      "delayTicks": 2,
+      "predict": true,
+      "role": "guest",
+      "oneWayMs": 100,
+      "jitterMs": 20,
+      "trials": 40,
+      "nights": 1,
+      "excludedStunned": 0,
+      "feltMs": {
+        "min": 16.7,
+        "median": 16.7,
+        "p90": 16.7,
+        "max": 16.7
+      }
+    },
+    {
+      "hz": 5,
+      "tickMs": 200,
+      "delayTicks": 2,
+      "predict": true,
+      "role": "guest",
+      "oneWayMs": 150,
+      "jitterMs": 20,
+      "trials": 40,
+      "nights": 1,
+      "excludedStunned": 0,
+      "feltMs": {
+        "min": 16.7,
+        "median": 16.7,
+        "p90": 16.7,
+        "max": 16.7
+      }
+    },
+    {
+      "hz": 10,
+      "tickMs": 100,
+      "delayTicks": 4,
+      "predict": false,
+      "role": "host",
+      "oneWayMs": 25,
+      "jitterMs": 20,
+      "trials": 40,
+      "nights": 1,
+      "excludedStunned": 7,
+      "feltMs": {
+        "min": 416.7,
+        "median": 450,
+        "p90": 500,
+        "max": 516.7
+      }
+    },
+    {
+      "hz": 10,
+      "tickMs": 100,
+      "delayTicks": 4,
+      "predict": false,
+      "role": "host",
+      "oneWayMs": 50,
+      "jitterMs": 20,
+      "trials": 40,
+      "nights": 2,
+      "excludedStunned": 23,
+      "feltMs": {
+        "min": 416.7,
+        "median": 450,
+        "p90": 483.3,
+        "max": 500
+      }
+    },
+    {
+      "hz": 10,
+      "tickMs": 100,
+      "delayTicks": 4,
+      "predict": false,
+      "role": "host",
+      "oneWayMs": 100,
+      "jitterMs": 20,
+      "trials": 40,
+      "nights": 1,
+      "excludedStunned": 9,
+      "feltMs": {
+        "min": 416.7,
+        "median": 466.7,
+        "p90": 500,
+        "max": 516.7
+      }
+    },
+    {
+      "hz": 10,
+      "tickMs": 100,
+      "delayTicks": 4,
+      "predict": false,
+      "role": "host",
+      "oneWayMs": 150,
+      "jitterMs": 20,
+      "trials": 40,
+      "nights": 2,
+      "excludedStunned": 19,
+      "feltMs": {
+        "min": 416.7,
+        "median": 450,
+        "p90": 500,
+        "max": 516.7
+      }
+    },
+    {
+      "hz": 10,
+      "tickMs": 100,
+      "delayTicks": 4,
+      "predict": false,
+      "role": "guest",
+      "oneWayMs": 25,
+      "jitterMs": 20,
+      "trials": 40,
+      "nights": 2,
+      "excludedStunned": 15,
+      "feltMs": {
+        "min": 416.7,
+        "median": 466.7,
+        "p90": 500,
+        "max": 516.7
+      }
+    },
+    {
+      "hz": 10,
+      "tickMs": 100,
+      "delayTicks": 4,
+      "predict": false,
+      "role": "guest",
+      "oneWayMs": 50,
+      "jitterMs": 20,
+      "trials": 40,
+      "nights": 1,
+      "excludedStunned": 0,
+      "feltMs": {
+        "min": 416.7,
+        "median": 450,
+        "p90": 500,
+        "max": 516.7
+      }
+    },
+    {
+      "hz": 10,
+      "tickMs": 100,
+      "delayTicks": 4,
+      "predict": false,
+      "role": "guest",
+      "oneWayMs": 100,
+      "jitterMs": 20,
+      "trials": 40,
+      "nights": 1,
+      "excludedStunned": 0,
+      "feltMs": {
+        "min": 416.7,
+        "median": 466.7,
+        "p90": 516.7,
+        "max": 516.7
+      }
+    },
+    {
+      "hz": 10,
+      "tickMs": 100,
+      "delayTicks": 4,
+      "predict": false,
+      "role": "guest",
+      "oneWayMs": 150,
+      "jitterMs": 20,
+      "trials": 40,
+      "nights": 2,
+      "excludedStunned": 25,
+      "feltMs": {
+        "min": 416.7,
+        "median": 466.7,
+        "p90": 500,
+        "max": 516.7
+      }
+    },
+    {
+      "hz": 10,
+      "tickMs": 100,
+      "delayTicks": 4,
+      "predict": true,
+      "role": "host",
+      "oneWayMs": 25,
+      "jitterMs": 20,
+      "trials": 40,
+      "nights": 1,
+      "excludedStunned": 0,
+      "feltMs": {
+        "min": 16.7,
+        "median": 16.7,
+        "p90": 16.7,
+        "max": 16.7
+      }
+    },
+    {
+      "hz": 10,
+      "tickMs": 100,
+      "delayTicks": 4,
+      "predict": true,
+      "role": "host",
+      "oneWayMs": 50,
+      "jitterMs": 20,
+      "trials": 40,
+      "nights": 1,
+      "excludedStunned": 0,
+      "feltMs": {
+        "min": 16.7,
+        "median": 16.7,
+        "p90": 16.7,
+        "max": 16.7
+      }
+    },
+    {
+      "hz": 10,
+      "tickMs": 100,
+      "delayTicks": 4,
+      "predict": true,
+      "role": "host",
+      "oneWayMs": 100,
+      "jitterMs": 20,
+      "trials": 40,
+      "nights": 1,
+      "excludedStunned": 0,
+      "feltMs": {
+        "min": 16.7,
+        "median": 16.7,
+        "p90": 16.7,
+        "max": 16.7
+      }
+    },
+    {
+      "hz": 10,
+      "tickMs": 100,
+      "delayTicks": 4,
+      "predict": true,
+      "role": "host",
+      "oneWayMs": 150,
+      "jitterMs": 20,
+      "trials": 40,
+      "nights": 1,
+      "excludedStunned": 0,
+      "feltMs": {
+        "min": 16.7,
+        "median": 16.7,
+        "p90": 16.7,
+        "max": 16.7
+      }
+    },
+    {
+      "hz": 10,
+      "tickMs": 100,
+      "delayTicks": 4,
+      "predict": true,
+      "role": "guest",
+      "oneWayMs": 25,
+      "jitterMs": 20,
+      "trials": 40,
+      "nights": 1,
+      "excludedStunned": 0,
+      "feltMs": {
+        "min": 16.7,
+        "median": 16.7,
+        "p90": 16.7,
+        "max": 16.7
+      }
+    },
+    {
+      "hz": 10,
+      "tickMs": 100,
+      "delayTicks": 4,
+      "predict": true,
+      "role": "guest",
+      "oneWayMs": 50,
+      "jitterMs": 20,
+      "trials": 40,
+      "nights": 1,
+      "excludedStunned": 0,
+      "feltMs": {
+        "min": 16.7,
+        "median": 16.7,
+        "p90": 16.7,
+        "max": 16.7
+      }
+    },
+    {
+      "hz": 10,
+      "tickMs": 100,
+      "delayTicks": 4,
+      "predict": true,
+      "role": "guest",
+      "oneWayMs": 100,
+      "jitterMs": 20,
+      "trials": 40,
+      "nights": 1,
+      "excludedStunned": 0,
+      "feltMs": {
+        "min": 16.7,
+        "median": 16.7,
+        "p90": 16.7,
+        "max": 16.7
+      }
+    },
+    {
+      "hz": 10,
+      "tickMs": 100,
+      "delayTicks": 4,
+      "predict": true,
+      "role": "guest",
+      "oneWayMs": 150,
+      "jitterMs": 20,
+      "trials": 40,
+      "nights": 1,
+      "excludedStunned": 0,
+      "feltMs": {
+        "min": 16.7,
+        "median": 16.7,
+        "p90": 16.7,
+        "max": 16.7
+      }
+    }
+  ],
+  "corrections": [
+    {
+      "hz": 5,
+      "oneWayMs": 50,
+      "ticks": 900,
+      "host": {
+        "checked": 899,
+        "wrong": 13,
+        "wrongRate": 0.014,
+        "meanCells": 1
+      },
+      "guest": {
+        "checked": 899,
+        "wrong": 9,
+        "wrongRate": 0.01,
+        "meanCells": 1
+      }
+    },
+    {
+      "hz": 5,
+      "oneWayMs": 150,
+      "ticks": 900,
+      "host": {
+        "checked": 899,
+        "wrong": 19,
+        "wrongRate": 0.021,
+        "meanCells": 1
+      },
+      "guest": {
+        "checked": 899,
+        "wrong": 11,
+        "wrongRate": 0.012,
+        "meanCells": 1
+      }
+    },
+    {
+      "hz": 10,
+      "oneWayMs": 50,
+      "ticks": 900,
+      "host": {
+        "checked": 897,
+        "wrong": 51,
+        "wrongRate": 0.057,
+        "meanCells": 1.6
+      },
+      "guest": {
+        "checked": 897,
+        "wrong": 41,
+        "wrongRate": 0.046,
+        "meanCells": 1.6
+      }
+    },
+    {
+      "hz": 10,
+      "oneWayMs": 150,
+      "ticks": 900,
+      "host": {
+        "checked": 897,
+        "wrong": 48,
+        "wrongRate": 0.054,
+        "meanCells": 1.7
+      },
+      "guest": {
+        "checked": 897,
+        "wrong": 27,
+        "wrongRate": 0.03,
+        "meanCells": 1.7
+      }
+    }
+  ]
+}
