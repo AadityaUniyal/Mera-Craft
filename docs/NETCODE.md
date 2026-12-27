@@ -1,8 +1,10 @@
 # Netcode: lockstep for 2–4 player rooms
 
-Status: **Phase 7.3.** Two players can share a night from two browsers over WebRTC (`/room/`), and
-each screen draws its own Keeper ahead of the network, so a key press shows on the next frame. The
-lockstep core (7.1) is unchanged underneath; the network layer and lobby came in 7.2, prediction in 7.3.
+Status: **Phase 7.4.** Two players can share a night from two browsers over WebRTC (`/room/`), and
+each screen draws its own Keeper ahead of the network, so a key press shows on the next frame. When
+the guest leaves or goes quiet, a bot plays their Keeper and the night goes on; they can come back
+mid-night with the same code. The lockstep core (7.1) is unchanged underneath; the network layer and
+lobby came in 7.2, prediction in 7.3, changing seats in 7.4.
 
 Code: [`apps/web/lib/net/lockstep.ts`](../apps/web/lib/net/lockstep.ts) (the peer),
 [`loopback.ts`](../apps/web/lib/net/loopback.ts) (the simulated network),
@@ -169,6 +171,54 @@ What this does **not** show: felt latency across real networks (the browser runs
 machine), or how a correction looks to a player. A 1-cell correction is a visible step back, and
 the 7.4 playtest is where to ask whether people notice it.
 
+## Seats that change mid-night (Phase 7.4)
+
+Code: [`lockstep.ts`](../apps/web/lib/net/lockstep.ts) (`release`, `seat`, the `log` and `seat`
+messages), [`room.ts`](../apps/web/lib/net/room.ts) (`join`), tests in
+[`seats.test.ts`](../apps/web/lib/net/seats.test.ts). Wire protocol 2.
+
+**Leaving.** The host releases a guest's seat when the room reports them gone, or when their input
+for the current tick is 5 s late (`DEFAULT_DROP_AFTER_MS`). From then on the host decides that
+lighter like any other unit, with the brain it has in one-player `/play`: Tallow's trained brain in
+a race, scripted Wick in co-op. Inputs the guest had already sent are still used, so the bot starts
+at most `delay` ticks after the release. The host broadcasts a `seat` message. A dropped guest who is
+still connected sees that a bot has their Keeper, keeps watching the same night, and can press
+"Take it back".
+
+**Joining mid-night.** A `hello` during the night gets a seat if one is free. The host replies with
+`join` (the room and the tick `at` the player takes over), then the night so far as `log` messages
+(50 frames each), then the `seat` message. The joiner replays the log at once. It sends its hash at
+every check tick it passes, so the host checks the replay rather than trusting it. Then it starts its
+clock like any guest. `at` is the host's tick + `delay` + 10, two seconds at 5 Hz, which covers the
+messages and the replay. If the joiner is later than that, the host waits for it rather than guess.
+A reload, a reconnect and "Take it back" all take this path.
+
+**What the tests show** (simulated network, 60 ms ± 20 ms one way):
+- *Leave:* the host never waited after the guest left. The brain took over within `delay` ticks
+  and played every tick to dawn. The host's dawn hash equals the one-player rules fed the guest's
+  inputs up to the takeover tick and the brain after it.
+- *Silent guest:* the host waited 5 s (to within a frame), dropped the seat, and told the guest. The
+  dropped guest finished the night in step, with every hash check matched to tick 900.
+- *Join at tick 420:* the joiner replayed 420 ticks, and the host matched its hashes from tick 0 to
+  dawn (37 checks). From tick 432 on, lighter 1 did exactly what the joiner chose. The host never
+  waited for it.
+- *Lobby:* a third browser is refused while both seats are taken, and seated with the right `at`
+  after one leaves. After dawn, joining is refused.
+
+**Real tabs, one run** (`eval/seats_browser.json`, [`scripts/seats_probe.mjs`](../scripts/seats_probe.mjs);
+three headless Chrome tabs on one machine, race, trained brains):
+
+| What happened | Result |
+|---|---|
+| Guest closes their tab at tick 20 | Not reported as a leave within 5 s; the timeout dropped the seat after 5.6 s and Tallow played on |
+| Same guest opens a new tab and joins with the code | Connected and caught up in 2.7 s, at the host's tick (56); played from tick 67; their moves showed on the host's screen, in the same cell on both |
+| That tab hangs for 8 s | Dropped after 5.6 s; on waking it showed "a bot is playing your Keeper"; "Take it back" had it playing again 11.0 s after the hang began |
+| Dawn | Tick 900 on both, 31 hash checks matched on the joiner, no desync, 0 messages refused |
+
+What this does **not** show: a host leaving (the night stops for the guest), real networks between
+machines, or what players think of a bot taking over. That is the playtest's job
+([`PLAYTEST.md`](PLAYTEST.md#rooms-playtest-phase-74)).
+
 ## Limits
 
 - The 7.1 tests use a simulated network: fixed latency plus uniform jitter, reliable and in order.
@@ -183,7 +233,11 @@ the 7.4 playtest is where to ask whether people notice it.
 - Prediction covers your own Keeper only. The other player's Keeper, Wick and the Shades are still
   drawn as confirmed, so they lag by the input delay plus the one-way latency.
 - No recovery yet. After a desync the room stops; resending the host's state is future work.
-- A player who stops sending inputs stalls the room. Phase 7.4 hands their lighter to a bot.
+- The host cannot leave. Its browser decides every tick and runs the Shades, so if it goes the
+  night stops for the guest (and carries on if it reconnects). Moving the host to the guest would
+  need the guest to rebuild the Shades' random stream and the scripted cast's state; not done.
+- A closed tab is usually noticed through the 5 s timeout, not straight away. So for 5 s the host
+  waits, and the screen says so.
 - The hash is 32-bit, so a desync is missed at one check with probability about 1 in 4 billion.
 - The host is trusted. It decides every AI action, so a modified host can cheat. That is acceptable
   for rooms of friends and is not defended against.
