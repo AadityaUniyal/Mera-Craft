@@ -6,23 +6,31 @@
  * starts, it broadcasts `start` with the Room every peer builds its LockstepPeer from, so all peers
  * share one seed, mode, seating and delay. After that the same link carries lockstep messages.
  *
+ * During the night (Phase 7.4) the host keeps answering: a `hello` from someone while a seat is free
+ * (its player left, or was dropped for sending nothing) gets `join`, the room plus the tick they
+ * start playing, and then the night so far (lib/net/lockstep.ts, LockstepPeer.seat). A peer that
+ * leaves during the night loses its seat to the bot.
+ *
  * Everything that arrives is checked (isLobbyMsg, isMsg) before use: a peer can send anything.
  * Kept free of UI and WebRTC code; the tests run it over LoopbackNet, the game over Trystero.
  */
 
 import { SPEC } from "../sim2/sim";
 import type { Mode } from "../game/play";
-import { DEFAULT_DELAY, isMsg, type Msg, type Room, type Transport } from "./lockstep";
+import { DEFAULT_DELAY, isMsg, type LockstepPeer, type Msg, type Room, type Transport } from "./lockstep";
 
 /** Bumped whenever the wire format or the rules change, so mismatched builds refuse each other. */
-export const PROTOCOL = 1;
+export const PROTOCOL = 2;
 /** Seats in a room. Two for now: /play's district has two lighters (see docs/NETCODE.md). */
 export const MAX_PLAYERS = 2;
 /** No 0/O, 1/I/L or 5/S: easy to read out loud and to type. */
 export const CODE_ALPHABET = "234679ABCDEFGHJKMNPQRTUVWXYZ";
 export const CODE_LENGTH = 5;
-/** Lockstep messages kept before the peer attaches; a well-behaved room sends a handful. */
-const MAX_HELD = 1000;
+/**
+ * Lockstep messages kept while no peer listens. A rejoin can bring a whole night: up to 900 frames
+ * in log batches plus the live frames and hashes sent meanwhile.
+ */
+const MAX_HELD = 2000;
 
 /** A fresh room code. `rand` returns a number in [0, 1); pass crypto-backed randomness in the browser. */
 export function newRoomCode(rand: () => number = Math.random): string {
@@ -39,14 +47,21 @@ export function normalizeCode(typed: string): string | null {
   return code;
 }
 
-/** Why a guest could not take a seat. */
+/** Why a guest could not take a seat. "started": the night is under way and cannot seat them (or is over). */
 export type Refusal = "full" | "started" | "version";
+
+export interface Brains {
+  lighter1: string;
+  shades: string;
+}
 
 export type LobbyMsg =
   | { k: "hello"; v: number }
   | { k: "lobby"; v: number; mode: Mode; seats: Record<string, number> }
   | { k: "refuse"; v: number; why: Refusal }
-  | { k: "start"; v: number; room: Room; brains: { lighter1: string; shades: string } };
+  | { k: "start"; v: number; room: Room; brains: Brains }
+  /** The night is under way: play it from tick `at` (replay the log the host sends next). */
+  | { k: "join"; v: number; room: Room; brains: Brains; at: number };
 
 export type Wire = Msg | LobbyMsg;
 
@@ -83,9 +98,11 @@ export function isLobbyMsg(m: unknown): m is LobbyMsg {
       return isMode(x.mode) && isSeats(x.seats);
     case "refuse":
       return x.why === "full" || x.why === "started" || x.why === "version";
-    case "start": {
+    case "start":
+    case "join": {
       const b = x.brains as Record<string, unknown> | null;
-      return isRoom(x.room) && typeof b === "object" && b !== null && typeof b.lighter1 === "string" && typeof b.shades === "string";
+      const at = x.k === "start" || (Number.isInteger(x.at) && (x.at as number) >= 0 && (x.at as number) <= SPEC.ticks_per_night);
+      return at && isRoom(x.room) && typeof b === "object" && b !== null && typeof b.lighter1 === "string" && typeof b.shades === "string";
     }
     default:
       return false;
@@ -99,8 +116,8 @@ export interface RoomLink extends Transport<Wire> {
 
 /**
  * The lockstep messages on a room link, checked. Make it when the link opens: it keeps what arrives
- * until the LockstepPeer attaches, so a frame or hash sent right after `start` is not lost while
- * the page builds the peer.
+ * while no LockstepPeer listens (before the first one attaches, and between a closed peer and the
+ * one that replaces it when a player rejoins), so nothing sent in between is lost.
  */
 export function lockstepTransport(link: RoomLink): Transport<Msg> {
   const held: [Msg, string][] = [];
@@ -118,6 +135,10 @@ export function lockstepTransport(link: RoomLink): Transport<Msg> {
     onMessage: (fn) => {
       listeners.push(fn);
       for (const [m, from] of held.splice(0)) fn(m, from);
+      return () => {
+        const i = listeners.indexOf(fn);
+        if (i >= 0) listeners.splice(i, 1);
+      };
     },
   };
 }
@@ -129,13 +150,16 @@ export class HostLobby {
   started: Room | null = null;
   /** Called whenever the seating changes. */
   onChange: (() => void) | null = null;
+  /** The night under way, once the page attaches it: seats change through it. */
+  private night: LockstepPeer | null = null;
+  private brains: Brains = { lighter1: "person", shades: "" };
 
   constructor(private readonly link: RoomLink) {
     this.seats = { [link.id]: 0 };
     link.onMessage((m, from) => {
       if (!isLobbyMsg(m) || m.k !== "hello") return;
       if (m.v !== PROTOCOL) return this.link.send({ k: "refuse", v: PROTOCOL, why: "version" }, from);
-      if (this.started) return this.link.send({ k: "refuse", v: PROTOCOL, why: "started" }, from);
+      if (this.started) return this.admit(from);
       if (!(from in this.seats)) {
         const free = this.freeSeat();
         if (free < 0) return this.link.send({ k: "refuse", v: PROTOCOL, why: "full" }, from);
@@ -144,10 +168,37 @@ export class HostLobby {
       this.broadcast();
     });
     link.onLeave((peer) => {
-      if (this.started || !(peer in this.seats) || peer === link.id) return;
+      if (peer === link.id) return;
+      if (this.night) for (const [slot, p] of this.night.seated) if (p === peer) this.night.release(slot, "left");
+      if (!(peer in this.seats)) return;
       delete this.seats[peer];
-      this.broadcast();
+      if (this.started) this.onChange?.();
+      else this.broadcast();
     });
+  }
+
+  /** Hand the lobby the host's LockstepPeer for the night, so it can seat players who join. */
+  attach(night: LockstepPeer): void {
+    this.night = night;
+  }
+
+  /** A hello during the night: seat the peer in a free lighter and send it the night so far. */
+  private admit(from: string): void {
+    const night = this.night;
+    const room = this.started;
+    if (!night || !room || night.done) return this.link.send({ k: "refuse", v: PROTOCOL, why: "started" }, from);
+    // A seated peer saying hello again has lost its copy of the night (it reconnected): reseat it.
+    for (const [slot, p] of night.seated) if (p === from) night.release(slot, "left");
+    let free = -1;
+    for (let s = 0; s < MAX_PLAYERS && free < 0; s++) if (!night.seated.has(s)) free = s;
+    if (free < 0) return this.link.send({ k: "refuse", v: PROTOCOL, why: "full" }, from);
+    const seats: Record<string, number> = { [from]: free };
+    for (const [slot, p] of night.seated) seats[p] = slot;
+    const at = night.seat(free, from, (at) => this.link.send({ k: "join", v: PROTOCOL, room: { ...room, seats }, brains: this.brains, at }, from));
+    if (at < 0) return this.link.send({ k: "refuse", v: PROTOCOL, why: "started" }, from);
+    for (const p of Object.keys(this.seats)) if (!(p in seats)) delete this.seats[p];
+    Object.assign(this.seats, seats);
+    this.onChange?.();
   }
 
   get players(): number {
@@ -161,8 +212,9 @@ export class HostLobby {
   }
 
   /** Fix the room and tell everyone. Returns the Room to build this host's LockstepPeer from. */
-  start(seed: number, brains: { lighter1: string; shades: string }, delay = DEFAULT_DELAY): Room {
+  start(seed: number, brains: Brains, delay = DEFAULT_DELAY): Room {
     if (this.started) return this.started;
+    this.brains = brains;
     if (!Number.isInteger(seed) || seed < 0 || seed > SPEC.seeds.train[1]) throw new Error("room: seed out of range");
     const room: Room = { seed, mode: this.mode, host: this.link.id, seats: { ...this.seats }, delay };
     this.started = room;
@@ -188,14 +240,26 @@ export class GuestLobby {
   mode: Mode = "race";
   seats: Record<string, number> = {};
   refused: Refusal | null = null;
-  started: { room: Room; brains: { lighter1: string; shades: string } } | null = null;
+  /** The night to play: `at` is the first tick this player plays (0 from the start; later when joining mid-night). */
+  started: { room: Room; brains: Brains; at: number } | null = null;
   hostLeft = false;
   onChange: (() => void) | null = null;
 
   constructor(private readonly link: RoomLink) {
     link.onMessage((m, from) => {
-      if (!isLobbyMsg(m) || this.started) return;
-      if (m.k === "hello") return;
+      if (!isLobbyMsg(m) || m.k === "hello") return;
+      // A join (re)seats this player during the night, so it is read even after the start.
+      if (m.k === "join") {
+        if (m.v !== PROTOCOL || m.room.host !== from || !(this.link.id in m.room.seats)) return;
+        if (this.host !== null && from !== this.host) return;
+        this.host = from;
+        this.hostLeft = false;
+        this.refused = null;
+        this.started = { room: m.room, brains: m.brains, at: m.at };
+        this.onChange?.();
+        return;
+      }
+      if (this.started) return;
       if (this.host !== null && from !== this.host) return;
       if (m.v !== PROTOCOL) {
         this.refused = "version";
@@ -209,7 +273,7 @@ export class GuestLobby {
         // A start must come from the host it names, and seat this peer.
         if (m.room.host !== from || !(this.link.id in m.room.seats)) return;
         this.host = from;
-        this.started = { room: m.room, brains: m.brains };
+        this.started = { room: m.room, brains: m.brains, at: 0 };
       }
       this.onChange?.();
     });
@@ -220,9 +284,12 @@ export class GuestLobby {
     });
   }
 
-  /** Ask for a seat. Repeat it when a new peer appears, in case the host joined after us. */
+  /**
+   * Ask for a seat. Repeat it when a new peer appears, in case the host joined after us. During the
+   * night it asks to be seated again (after a reconnect, or after being dropped).
+   */
   hello(): void {
-    if (!this.started) this.link.send({ k: "hello", v: PROTOCOL });
+    this.link.send({ k: "hello", v: PROTOCOL });
   }
 
   get seat(): number {

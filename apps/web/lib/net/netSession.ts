@@ -12,7 +12,7 @@ import { HumanInput } from "../game/humanInput";
 import { snapshot, type Controls, type Pos, type Snapshot, type TickEvent, type ViewSession } from "../game/session";
 import type { Mode } from "../game/play";
 import type { Sim } from "../sim2/sim";
-import { LockstepPeer, type Room, type Transport } from "./lockstep";
+import { LockstepPeer, type Room, type SeatChange, type Transport } from "./lockstep";
 import { chase, predictPath } from "./predict";
 
 /** The drawn own Keeper catches up with its predicted position at up to this many cells per tick. */
@@ -45,6 +45,10 @@ export class NetSession implements ViewSession, Controls {
   /** Draw this screen's own Keeper where its inputs will take it (Phase 7.3). */
   predict: boolean;
   readonly prediction: PredictionStats = { checked: 0, wrong: 0, wrongCells: 0 };
+  /** Lighters a person was seated in but the host's bot plays now (they left or were dropped). */
+  readonly botSeats = new Set<number>();
+  /** Called on every seat change, after botSeats is updated. */
+  onSeat: ((c: SeatChange) => void) | null = null;
   private readonly input = new HumanInput();
   private last = -1;
   /** The drawn own Keeper and the position it is heading for. */
@@ -56,9 +60,26 @@ export class NetSession implements ViewSession, Controls {
   constructor(
     room: Room,
     transport: Transport,
-    opts: { brain?: AgentBrain; shadeBrain?: ShadeBrain; now?: () => number; predict?: boolean; tickMs?: number } = {},
+    opts: {
+      brain?: AgentBrain;
+      shadeBrain?: ShadeBrain;
+      now?: () => number;
+      predict?: boolean;
+      tickMs?: number;
+      /** First tick this player plays, when joining mid-night. */
+      joinAt?: number;
+      dropAfterMs?: number;
+    } = {},
   ) {
-    this.peer = new LockstepPeer({ room, transport, brain: opts.brain, shadeBrain: opts.shadeBrain, tickMs: opts.tickMs });
+    this.peer = new LockstepPeer({
+      room,
+      transport,
+      brain: opts.brain,
+      shadeBrain: opts.shadeBrain,
+      tickMs: opts.tickMs,
+      joinAt: opts.joinAt,
+      dropAfterMs: opts.dropAfterMs,
+    });
     this.predict = opts.predict ?? true;
     this.now = opts.now ?? (() => performance.now());
     this.mode = room.mode;
@@ -76,6 +97,18 @@ export class NetSession implements ViewSession, Controls {
       this.scoreForecast(t);
       this.version++;
     };
+    this.peer.onSeat = (c) => {
+      if (c.peer === null) this.botSeats.add(c.slot);
+      else this.botSeats.delete(c.slot);
+      this.version++;
+      this.onSeat?.(c);
+    };
+  }
+
+  /** Stop taking part (a newer session replaces this one after a rejoin). */
+  close(): void {
+    this.peer.close();
+    this.last = -1;
   }
 
   private readonly now: () => number;
@@ -110,7 +143,8 @@ export class NetSession implements ViewSession, Controls {
   /** The own Keeper's predicted position now: `delay` + 1 ticks ahead of the confirmed sim, at alpha. */
   predictedNow(): Pos | null {
     const slot = this.peer.slot;
-    if (slot < 0) return null;
+    // Nothing to predict for a lighter someone else (the bot) is moving.
+    if (!this.peer.playing) return null;
     const t = this.peer.sim.tick;
     const inputs: number[] = [];
     for (let k = 0; k < this.peer.room.delay; k++) inputs.push(this.peer.ownInputs.get(t + k) ?? 0);
@@ -125,7 +159,11 @@ export class NetSession implements ViewSession, Controls {
 
   private updatePrediction(dt: number): void {
     const target = this.predictedNow();
-    if (!target) return;
+    if (!target) {
+      this.shown = this.target = null;
+      this.forecasts.clear();
+      return;
+    }
     this.target = target;
     const maxStep = (CHASE_CELLS_PER_TICK * Math.max(dt, 0)) / this.peer.tickMs;
     this.shown = this.shown ? chase(this.shown, target, maxStep) : target;
