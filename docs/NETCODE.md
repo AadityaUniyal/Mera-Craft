@@ -1,7 +1,8 @@
 # Netcode: lockstep for 2–4 player rooms
 
-Status: **Phase 7.2.** Two players can share a night from two browsers over WebRTC (`/room/`).
-The lockstep core (7.1) is unchanged underneath; the network layer and lobby were added in 7.2.
+Status: **Phase 7.3.** Two players can share a night from two browsers over WebRTC (`/room/`), and
+each screen draws its own Keeper ahead of the network, so a key press shows on the next frame. The
+lockstep core (7.1) is unchanged underneath; the network layer and lobby came in 7.2, prediction in 7.3.
 
 Code: [`apps/web/lib/net/lockstep.ts`](../apps/web/lib/net/lockstep.ts) (the peer),
 [`loopback.ts`](../apps/web/lib/net/loopback.ts) (the simulated network),
@@ -24,8 +25,9 @@ Every browser runs its own copy of sim v2. Only actions travel, never the world.
    (FNV-1a over the units, lanterns, carts and timed effects) and compares the hashes it receives with its
    own. On a mismatch it stops and reports the first check tick that differed. The tick-0 check also
    catches a peer built with another seed (a different map). The hash does not cover teams or seats,
-   so a peer with a different mode or seating is caught only once play diverges; 7.2 will send the
-   room from the host so that cannot happen.
+   so a peer with a different mode or seating would be caught only once play diverged. Since 7.2
+   the guest takes the whole room (seed, mode, seats, delay) from the host's start message, so the
+   two cannot disagree.
 5. **Seats.** The host accepts an input only from the peer seated in that lighter, only for a tick it
    has not run yet, and only once. A peer cannot drive someone else's lighter through the host.
 
@@ -37,8 +39,9 @@ delay × 200 ms**, and past that it waits instead of guessing. A client starts i
 frame arrives, so it trails the host by the one-way latency; its "late frames" counter then measures
 jitter only.
 
-Felt input latency is about delay × 200 ms for the host (400 ms by default), plus the one-way latency
-for a client. That is long; Phase 7.3 measures it at 5 Hz against 10 Hz and adds local prediction.
+Without prediction, felt input latency is the input delay plus up to one tick: 417–617 ms at the
+default 2 ticks of 200 ms. Phase 7.3 draws your own Keeper ahead of that
+([below](#prediction-and-the-tick-rate-phase-73)); everything else is still shown as confirmed.
 
 Hitstop (the 120 ms pause when the Keeper is caught in one-player `/play`) is not applied in lockstep:
 a pause on one peer only would hold the whole room.
@@ -110,6 +113,62 @@ What this does **not** show: two machines on different networks. One machine mea
 few milliseconds and no NAT; real latency, NAT failures and mobile networks are untested. The
 playtest in 7.4 is the first real test.
 
+## Prediction and the tick rate (Phase 7.3)
+
+Code: [`predict.ts`](../apps/web/lib/net/predict.ts), [`netSession.ts`](../apps/web/lib/net/netSession.ts)
+(`lighterView`), tests in [`predict.test.ts`](../apps/web/lib/net/predict.test.ts) and
+[`latency.test.ts`](../apps/web/lib/net/latency.test.ts).
+
+**What is predicted.** Only your own Keeper. In the sim, lighters move before anything else in a
+step, and a Keeper's move depends only on its own input, its stun counter and the walls. Your screen
+already knows your inputs for the next `delay` ticks (it sent them), so it runs those moves forward
+from the confirmed state and draws the Keeper there. The prediction is exact unless a Shade catches
+the Keeper inside that window (a catch stuns, it does not teleport). Then the confirmed position
+differs, and the drawn Keeper walks to it at up to 2 cells per tick rather than jumping. Other
+players, Wick, the Shades and every score stay as confirmed by lockstep, so nothing about the
+shared state changes and the hash checks are untouched. `?predict=0` turns it off for comparison;
+the backquote overlay counts how many predicted ticks had to be corrected.
+
+**How it was measured.** Felt latency is the time from a key press to the first frame where your
+own Keeper is drawn 0.05 cells away.
+
+- *Simulated network* (`eval/latency.json`): two room sessions on a fake 60 frames/s clock over the
+  simulated network (one-way latency 25/50/100/150 ms, plus up to 20 ms jitter), 40 presses per
+  condition at random points of a tick, host and guest. Both rates get the same 400 ms input
+  budget: 2 ticks at 5 Hz, 4 ticks at 10 Hz.
+- *Real browser* (`eval/latency_browser.json`, [`scripts/felt_probe.mjs`](../scripts/felt_probe.mjs)):
+  two headless Chrome tabs on one machine over WebRTC, 5 Hz, timed inside the page through a
+  read-only `?debug=1` hook.
+
+| | 5 Hz (200 ms ticks) | 10 Hz (100 ms ticks) |
+|---|---|---|
+| Felt latency, prediction on (simulated, every condition) | 16.7 ms: the next frame | 16.7 ms: the next frame |
+| Felt latency, prediction off (simulated, median by condition) | 467–533 ms (range 417–617) | 450–467 ms (range 417–517) |
+| Felt latency, real tabs, prediction on (median / max) | 10–11 ms / 18 ms, 0 corrections | not run |
+| Felt latency, real tabs, prediction off (median) | 550–554 ms (n = 10 and 11) | not run |
+| Predicted ticks corrected in a night of random walking | 1.0–2.1%, 1 cell each | 3.0–5.7%, 1.6–1.7 cells on average |
+| Presses excluded because the Keeper was caught (of 40) | 0–1 | 0–25 |
+
+In real tabs, the in-page timer starts at the key event and stops in the animation-frame callback
+that first sees the move. So "under one frame" there means the very next frame was drawn moved.
+
+**Decision: stay at 5 Hz, with prediction on.**
+
+- With prediction, both rates feel the same: the next frame.
+- Without prediction, 10 Hz saves only 17–67 ms of median felt latency, because the 400 ms input
+  budget dominates either way.
+- 10 Hz with the current rules is not the same game. Every rule counts ticks, so the night runs
+  twice as fast: Shades close in twice as quickly in real time, which is why so many more presses
+  landed while the Keeper was caught. Keeping the game's speed at 10 Hz would mean halving every
+  per-tick rate in the spec, regenerating the golden files, and retraining Tallow and the Shades,
+  which were trained and evaluated at 5 Hz.
+- 10 Hz also needs about three times as many corrections, with longer ones (a 4-tick window
+  instead of 2), and twice the messages per second.
+
+What this does **not** show: felt latency across real networks (the browser runs were on one
+machine), or how a correction looks to a player. A 1-cell correction is a visible step back, and
+the 7.4 playtest is where to ask whether people notice it.
+
 ## Limits
 
 - The 7.1 tests use a simulated network: fixed latency plus uniform jitter, reliable and in order.
@@ -121,6 +180,8 @@ playtest in 7.4 is the first real test.
 - No touch controls in rooms yet; rooms need a keyboard.
 - Public relays can be down or refuse messages. One of the default relays refused Trystero's
   messages in every run; the others carried the handshake.
+- Prediction covers your own Keeper only. The other player's Keeper, Wick and the Shades are still
+  drawn as confirmed, so they lag by the input delay plus the one-way latency.
 - No recovery yet. After a desync the room stops; resending the host's state is future work.
 - A player who stops sending inputs stalls the room. Phase 7.4 hands their lighter to a bot.
 - The hash is 32-bit, so a desync is missed at one check with probability about 1 in 4 billion.
