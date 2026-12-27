@@ -1,0 +1,34 @@
+{
+  "what": "Seats changing mid-night in real browser tabs over WebRTC (Phase 7.4): a guest who closes their tab, comes back in a new tab, and later hangs for 8 s.",
+  "method": "scripts/seats_probe.mjs on the static build: headless Chrome, three tabs on one machine (host A, guest B, returning guest C), Trystero over the default Nostr relays, race mode, trained Tallow and Shades on the host. B's tab is closed 4 s into the night; C joins with the same code; C's main thread is then blocked for 8 s. One run.",
+  "date": "2026-12-27",
+  "code": "RHKY7",
+  "leave": {
+    "note": "Closing the tab was not reported as a leave within 5 s, so the host's 5 s timeout dropped the seat.",
+    "toastAfterMs": 5558,
+    "toast": "Nothing from the other player for 5 s. Tallow plays the lilac Keeper for now.",
+    "hostTickAtClose": 20,
+    "hostTickAfter3s": 42,
+    "botSeats": [1]
+  },
+  "rejoin": {
+    "connectAndCatchUpMs": 2692,
+    "joinerTick": 56,
+    "hostTick": 56,
+    "joinAt": 67,
+    "lilacOnHostBefore": { "x": 14, "y": 12 },
+    "lilacOnHostAfter": { "x": 21, "y": 12 },
+    "sameCellOnBothScreens": true
+  },
+  "hang": {
+    "dropAfterMs": 5580,
+    "droppedBannerAfterMs": 8318,
+    "playingAgainAfterTakeBack": true,
+    "takeBackMs": 11007
+  },
+  "dawn": {
+    "host": { "tick": 900, "checksOk": 43, "waits": 2, "rejected": 0 },
+    "joiner": { "tick": 900, "checksOk": 31, "lastCheck": 900 },
+    "desync": false
+  }
+}
