@@ -1,7 +1,7 @@
 # Netcode: lockstep for 2–4 player rooms
 
-Status: **Phase 7.1, offline.** The lockstep core and its tests exist; peers talk over a simulated
-network in one tab. Real browsers connect over WebRTC in Phase 7.2.
+Status: **Phase 7.2.** Two players can share a night from two browsers over WebRTC (`/room/`).
+The lockstep core (7.1) is unchanged underneath; the network layer and lobby were added in 7.2.
 
 Code: [`apps/web/lib/net/lockstep.ts`](../apps/web/lib/net/lockstep.ts) (the peer),
 [`loopback.ts`](../apps/web/lib/net/loopback.ts) (the simulated network),
@@ -63,10 +63,64 @@ guest at tick 64 was reported by both copies at the tick-75 check:
 
 ![Both copies stopped at tick 75](art/lockstep-desync.jpg)
 
+## Rooms over WebRTC (Phase 7.2)
+
+Code: [`lib/net/room.ts`](../apps/web/lib/net/room.ts) (codes and lobby),
+[`trystero.ts`](../apps/web/lib/net/trystero.ts) (the WebRTC link),
+[`netSession.ts`](../apps/web/lib/net/netSession.ts) (a room's night for the 3D scene),
+[`components/play/RoomGame.tsx`](../apps/web/components/play/RoomGame.tsx) (the screens).
+
+- **Codes.** Five characters from an alphabet without look-alikes (no 0/O, 1/I/L, 5/S): 28^5, about
+  17 million codes. A join link (`/room/?code=K7XQM`) fills the code in.
+- **Lobby.** The creator is the host. A guest sends `hello`; the host gives it the next free seat and
+  broadcasts the seating. A room that is full, already started, or on another protocol version
+  refuses with a reason. `start` carries the Room (seed, mode, seats, delay) that every peer builds
+  its lockstep peer from. Every message from the network is checked before use; a `start` must
+  come from the host it names.
+- **Finding each other.** [Trystero](https://github.com/dmotz/trystero) 0.27 (MIT). Its default
+  strategy posts WebRTC offers on public Nostr relays. The room code is also the room password, so
+  offers are encrypted with a key derived from it and the relays cannot read them. After that the
+  connection is direct between browsers and encrypted (DTLS). Public STUN servers (Google,
+  Cloudflare) help each browser learn its public address. Identities are throwaway (`identity:
+  "none"`): nothing is stored in the browser.
+- **What a player reveals.** The other player sees the IP address the connection uses, as in any
+  video call. The lobby screen says so before anyone joins.
+- **Hidden tabs.** Browsers stop animation frames in a hidden tab, and one frozen peer holds the
+  room. A room's night runs on the real clock and is advanced by a timer as well as by frames.
+- **Who is who.** The host is amber (lighter 0) and the guest lilac (lighter 1). A person in lighter 1
+  is drawn as a second Keeper, never as Tallow or Wick.
+
+### Two real tabs, one night
+
+Headless Chrome on one Windows laptop, two tabs, each a separate player, on the built site over
+real WebRTC (`scripts`-style CDP driver, not in the repo). Both tabs pressed arrow keys and E.
+
+| What | Result |
+|---|---|
+| Time to connect after joining | 8.6 s on the first run (cold relays), about 1.5 s on later runs |
+| The night | Both reached dawn (tick 900); **37 of 37 hash checks matched** on both sides; no desync |
+| Host waits for inputs | 0 |
+| Guest late frames | 42, 1.7 s in total over 180 s |
+| Round trip shown in the HUD | 3–10 ms (both tabs on one machine) |
+| Inputs travel | In a separate run, the host held Right and the guest held Down for 4 s: each Keeper moved, in the same place on both screens |
+
+![The guest's screen mid-night](art/room-night-guest.jpg)
+
+What this does **not** show: two machines on different networks. One machine means a round trip of a
+few milliseconds and no NAT; real latency, NAT failures and mobile networks are untested. The
+playtest in 7.4 is the first real test.
+
 ## Limits
 
-- The network is simulated: fixed latency plus uniform jitter, reliable and in order. Real WebRTC
-  (loss handled by the data channel, latency spikes, NAT failures) comes in 7.2.
+- The 7.1 tests use a simulated network: fixed latency plus uniform jitter, reliable and in order.
+  The 7.2 check used real WebRTC, but on one machine.
+- **Two players, not four.** `/play`'s district has two lighters, and Tallow and the Shades were
+  trained with two. Seating four people needs a sim with more lighters, which puts the trained
+  brains on states they never saw. That is a design decision for later, not a tweak.
+- No TURN server: two players both behind strict NATs may fail to connect (the screen says so).
+- No touch controls in rooms yet; rooms need a keyboard.
+- Public relays can be down or refuse messages. One of the default relays refused Trystero's
+  messages in every run; the others carried the handshake.
 - No recovery yet. After a desync the room stops; resending the host's state is future work.
 - A player who stops sending inputs stalls the room. Phase 7.4 hands their lighter to a bot.
 - The hash is 32-bit, so a desync is missed at one check with probability about 1 in 4 billion.
