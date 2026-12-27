@@ -153,6 +153,26 @@ export default function RoomGame() {
     begin(new NetSession(room, lsRef.current, { shadeBrain, predict: predictRef.current }));
   };
 
+  // ?debug=1 lets a test script read (never change) where this screen draws its own Keeper.
+  useEffect(() => {
+    if (!session || new URLSearchParams(window.location.search).get("debug") !== "1") return;
+    const w = window as unknown as { __lanternfall?: unknown };
+    w.__lanternfall = {
+      slot: session.peer.slot,
+      tick: () => session.sim.tick,
+      drawn: () => {
+        const v = session.lighterView(session.peer.slot);
+        return { x: v.prev.x + (v.cur.x - v.prev.x) * v.alpha, y: v.prev.y + (v.cur.y - v.prev.y) * v.alpha };
+      },
+      stunned: () => session.sim.lighters[session.peer.slot].stun > 0,
+      prediction: () => ({ ...session.prediction }),
+      stats: () => ({ ...session.peer.stats }),
+    };
+    return () => {
+      delete w.__lanternfall;
+    };
+  }, [session]);
+
   // During the night: keys, a timer that keeps a hidden tab in step, the HUD refresh and pings.
   useEffect(() => {
     if (!session) return;
